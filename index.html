@@ -1202,12 +1202,14 @@ function linkEditor(u){
 }
 
 function openSettings(section){
-  const html = '<div>'
+   const curId = ((state.url || '').match(/\/macros\/s\/([A-Za-z0-9_-]+)/) || [])[1] || '';
+   const html = '<div>'
    + '<label class="f">URL de la Web App Google Sheets (se terminant par <code class="k">/exec</code>)</label>'
    + '<input id="s-url" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/XXXX/exec" value="'+esc(state.url)+'">'
    + '<div class="hint">La seule URL qui fonctionne est celle affich\u00e9e dans <b>D\u00e9ployer \u2192 G\u00e9rer les d\u00e9ploiements</b> \u2192 bouton <b>Copier</b> : <code class="k">https://script.google.com/macros/s/…/exec</code>, avec <b>Qui a acc\u00e8s : Tout le monde</b>. Ne fonctionne pas : l\u2019URL de la barre de l\u2019\u00e9diteur (<code class="k">/edit</code>), le test (<code class="k">/dev</code>), ni la liaison feuille \u2194 script (<code class="k">/macros/library/d/…</code>).</div>'
    + linkEditor(state.url)
-   + '<div class="hint">Test rapide : <button class="btn tiny" id="s-open">Ouvrir le test dans un onglet</button>. Tu dois y voir du JSON <code class="k">{&#34;ok&#34;:true}</code>. Si Google affiche une page de connexion, l’URL enregistrée n’est pas celle du déploiement public (chaque déploiement a son propre identifiant).</div>'
+   + '<div class="hint">Identifiant actuellement enregistr\u00e9 : <code class="k">' + (curId ? esc(curId.slice(0, 14)) + '\u2026' : 'aucun') + '</code>. Il doit \u00eatre <b>identique</b> \u00e0 celui de l\u2019URL de l\u2019application Web dans <b>G\u00e9rer les d\u00e9ploiements</b>.</div>'
+   + '<div class="hint">Test rapide : <button class="btn tiny" id="s-open">Ouvrir le test dans un onglet</button>. Tu dois y voir du JSON <code class="k">{&#34;ok&#34;:true}</code>. Si Google affiche une page de connexion, l\u2019URL enregistr\u00e9e n\u2019est pas celle du d\u00e9ploiement public (chaque d\u00e9ploiement a son propre identifiant).</div>'
    + '<div class="row2" style="margin-top:10px"><div><button class="btn primary" id="s-save">Enregistrer</button></div>'
    + '<div><button class="btn" id="s-test">Tester la connexion</button></div></div>'
    + (state.meta ? '<div class="hint">Feuille connectée : <b>'+esc(state.meta.nom||'?')+'</b> · <a href="https://docs.google.com/spreadsheets/d/'+esc(state.meta.id||'')+'" target="_blank" rel="noopener">ouvrir dans Google Sheets</a></div>':'')
