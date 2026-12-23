@@ -159,3 +159,22 @@ Bouton **réinitialiser la démo** pour revenir à ces données.
 | `icon.png`, `apple-touch-icon.png` | Icônes (512 et 180) |
 | `README.md` | Ce fichier |
 | `build/` | Outils de test locaux (non publiés sur le site) |
+
+## 7. Notes techniques
+
+- **Unites** : l'appli calcule tout en **centimes** (entiers), la feuille est en **euros**
+  a virgule. `appscript.gs` convertit a la lecture (`montant_mensuel` et l'onglet
+  `versements` multiplies par 100) ; les montants des onglets d'enfants sont renvoyes
+  tels quels et convertis par l'appli. Ne change pas une moitie sans l'autre :
+  c'est ce qui produisait « 2 000,00 EUR / mois » au lieu de « 20,00 EUR / mois ».
+- **Cache local** : l'appli garde une copie des donnees dans l'iPhone (`localStorage`)
+  pour fonctionner hors-ligne, avec le **numero de version** de l'appli. Quand la version
+  change (`const VERSION` en haut de `index.html`), l'ancien cache est ignore et les
+  donnees sont rechargees depuis Google Sheets : une correction de calcul n'envoie donc
+  jamais un mauvais montant au hasard. A faire aussi sur les ecritures envoyees a la feuille.
+- **Barre d'etat sur iPhone** : l'appli est en plein écran avec la barre d'etat par-dessus
+  le contenu (`black-translucent`). Le haut de page, le bandeau colle et les panneaux
+  utilisent `env(safe-area-inset-top)` / `env(safe-area-inset-bottom)` : logo, ⟳ et ⚙︎
+  restent sous la barre d'etat, les boutons sous la barre du bas. Les zones tactiles
+  font 44 x 44 px.
+
