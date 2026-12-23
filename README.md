@@ -1,2 +1,117 @@
-# pocketmoney
-Manage your kid's pocket money on your phone with a google sheet as database
+# PocketMoney
+
+Argent de poche d'enfants suivi sur l'iPhone, avec **Google Sheets comme base de données**.
+L'appli est une page web (une seule page, sans serveur) installable sur l'écran d'accueil ;
+toutes les écritures passent par un petit pont **Apps Script** collé dans la feuille.
+
+Enfant → un compte, un onglet, une couleur. L'argent de poche n'est **jamais saisi à la main** :
+c'est une **règle de versement mensuel** que l'appli applique toute seule le 1ᵉʳ de chaque mois.
+
+---
+
+## 1. Ce que fait l'appli
+
+- Un compte par enfant (nom, couleur), avec carte d'accueil : solde, dépensé du mois, sparkline des 12 derniers mois.
+- **Versements mensuels** : une ou plusieurs lignes par enfant — montant, **date de début**, **date de fin facultative**.
+  Le crédit a lieu automatiquement **le 1ᵉʳ de chaque mois**, entre début et fin, sans aucune interaction.
+  Règles actives : **1ᵉʳ du mois seulement** (jamais de date future) et **1ᵉʳ du mois pas déjà payé** (uid `vers:AAAA-MM:enfant`) → jamais de doublon.
+- Retraits / ajouts ponctuels par boutons (−10, −5, −1, −0,5, −0,1 €) ou saisie libre, avec date et commentaire.
+- Vue semaine / mois / année, dépenses par catégorie, filtre par mois, budget « reste du mois », export CSV.
+- Hors-ligne : si la feuille n'est pas joignable, les écritures sont mises en attente puis renvoyées.
+- Cache local : l'appli s'affiche immédiatement, puis se met à jour depuis la feuille.
+
+## 2. La feuille Google Sheets
+
+| Onglet | Rôle | Colonnes |
+|---|---|---|
+| `comptes` | la liste des enfants | `id` · `nom` · `montant_mensuel` (ancien, inutile) · `couleur` · `actif` |
+| `versements` | les **règles** d'argent de poche | `uid` · `id_enfant` · `montant` · `date_debut` · `date_fin` · `commentaire` |
+| un onglet **par enfant**, nommé d'après la colonne `id` (`sarah`, `clement`…) | les mouvements | `uid` · `date` · `montant` · `categorie` · `commentaire` |
+
+- Les montants sont des **nombres** en euros (négatif = retrait) ; dans l'appli tout est en centimes.
+- Une ligne sans montant dans l'onglet d'un enfant est ignorée.
+- `date_fin` vide = sans date de fin.
+
+**Données de départ demandées** (mises en place par l'initialisation, modifiables dans `PM.SEED`) :
+
+| Enfant | Versement | À partir de | Couleur |
+|---|---|---|---|
+| Sarah | 20,00 € / mois | 01/01/2027, sans date de fin | turquoise `#14b8a6` |
+| Clément | 15,00 € / mois | 01/01/2027, sans date de fin | rouge `#dc2626` |
+
+## 3. Le pont Apps Script
+
+1. Dans la feuille : **Extensions → Apps Script**.
+2. Efface tout, colle le contenu de **`appscript.gs`**, enregistrer.
+3. **Déployer → Nouveau déploiement → Application Web**
+   - Exécuter en tant que : **Moi**
+   - Qui peut accéder : **Tout le monde**
+4. Copie l'URL qui finit par **`/exec`** (ouvre-la dans un navigateur : tu dois voir un JSON `PocketMoney fonctionne`).
+5. Dans l'appli : **⚙︎ → coller l'URL → Enregistrer**, puis bouton **Initialiser la feuille**.
+
+### Initialiser la feuille tout seul
+
+Le bouton **Initialiser la feuille (comptes, versements, onglets)** — ou l'URL
+`https://script.google.com/macros/s/XXXX/exec?action=init` ouverte dans un navigateur — fait tout d'un coup :
+
+- crée l'onglet **`comptes`** et l'onglet **`versements`** avec leurs colonnes ;
+- crée **un onglet par enfant** avec les en-têtes des mouvements ;
+- ajoute les **versements mensuels de départ** (Sarah 20 €, Clément 15 € dès le 01/01/2027).
+
+L'opération est **idempotente** : relancée dix fois, elle ne duplique rien et n'efface jamais ce qui existe déjà.
+Elle renvoie un compte rendu, par exemple :
+`2 onglet(s) prêt(s) · 2 compte(s) créé(s) · 2 versement(s) ajouté(s) · 0 élément(s) déjà présent(s)`.
+
+Les données de départ se changent en haut de `appscript.gs`, dans **`PM.SEED`** :
+
+```javascript
+SEED: {
+  comptes:    [ { id:'sarah', nom:'Sarah', couleur:'#14b8a6' },
+                { id:'clement', nom:'Clément', couleur:'#dc2626' } ],
+  versements: [ { id:'sarah',   uid:'v_seed_sarah',   montant:20, date_debut:'2027-01-01', date_fin:'' },
+                { id:'clement', uid:'v_seed_clement', montant:15, date_debut:'2027-01-01', date_fin:'' } ]
+}
+```
+
+Autres formes possibles de la demande :
+
+```json
+{ "action": "init" }
+{ "action": "init", "comptes": [ { "id":"lea", "nom":"Léa", "couleur":"#7c3aed" } ],
+                    "versements": [ { "id":"lea", "montant":8, "date_debut":"2026-12-01", "date_fin":"2027-05-01" } ] }
+{ "action": "init", "seed": false }
+```
+
+Actions disponibles : `read`, `ping`, `init`, `setup`, `add`, `update`, `delete`,
+`addAccount`, `updateAccount`, `deleteAccount`, `addVersement`, `updateVersement`, `deleteVersement`.
+
+## 4. Mettre l'appli sur GitHub et sur l'iPhone
+
+1. **github.com → New repository** → nom `pocketmoney` → **Public**.
+2. Publier les fichiers : `index.html`, `manifest.json`, `icon.png`, `apple-touch-icon.png`
+   (ici : dépôt local + `git push`, voir `build/git_push.py`).
+3. **Settings → Pages** → Source : **Deploy from a branch**, Branch : `main` / `/ (root)` → **Save**.
+4. Attends ~1 minute, l'adresse est affichée : `https://DarkCyrix.github.io/pocketmoney/`
+5. Ouvre cette adresse **sur l'iPhone** → **Partager → Ajouter à l'écran d'accueil** :
+   l'appli s'ouvre en plein écran (standalone, sans barre Safari) avec l'icône € turquoise.
+6. Premier lancement : l'appli demande l'URL `/exec` de la Web App → colle-la → **Commencer** → **Initialiser la feuille**.
+
+> GitHub Pages est en HTTPS, ce qui est obligatoire pour une Web App.
+> `manifest.json` est déjà configuré (`display: standalone`, `theme_color`, icônes 512 et 180).
+
+## 5. Mode démo
+
+Sans URL de feuille, ou avec `?demo=1`, l'appli tourne avec une feuille simulée dans l'iPhone,
+pré-remplie avec **Sarah 20 €/mois dès 2027-01-01 (turquoise)** et **Clément 15 €/mois dès 2027-01-01 (rouge)**.
+Bouton **réinitialiser la démo** pour revenir à ces données.
+
+## 6. Fichiers du projet
+
+| Fichier | Rôle |
+|---|---|
+| `index.html` | L'appli complète (interface + logique + hors-ligne) |
+| `appscript.gs` | Le code à coller dans Apps Script (pont + initialisation) |
+| `manifest.json` | Web App installable (PWA) |
+| `icon.png`, `apple-touch-icon.png` | Icônes (512 et 180) |
+| `README.md` | Ce fichier |
+| `build/` | Outils de test locaux (non publiés sur le site) |

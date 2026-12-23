@@ -1,0 +1,5 @@
+# Fichiers de travail locaux (pas publiés sur le site)
+screenshots/
+build/
+images/
+*.log
