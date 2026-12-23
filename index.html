@@ -483,7 +483,8 @@ async function apiPost(payload){
       redirect:'follow'
     });
   } catch(e){
-    const err = new Error("Pas de connexion à Google (hors-ligne ?)"); err.offline = true; throw err;
+    const err = new Error("Pas de connexion à Google : hors-ligne, ou déploiement non public "
+        + "(Apps Script → Déployer → Gérer les déploiements : accès « Tout le monde », URL en /exec)"); err.offline = true; throw err;
   }
   return parseReply(res);
 }
@@ -491,15 +492,24 @@ async function apiGet(payload){
   const qs = Object.keys(payload).map(k => encodeURIComponent(k)+'='+encodeURIComponent(String(payload[k]))).join('&');
   const sep = state.url.indexOf('?') >= 0 ? '&' : '?';
   let res;
-  try { res = await fetch(state.url + sep + qs + '&_ts=' + Date.now(), {method:'GET', redirect:'follow', cache:'no-store'}); }
-  catch(e){ const err = new Error("Pas de connexion à Google (hors-ligne ?)"); err.offline = true; throw err; }
+  try { res = await fetch(state.url + sep + qs + '&_ts=' + Date.now(), {method:'GET', redirect:'follow', cache:'no-store'}); } catch(e){
+    const err = new Error("Pas de connexion à Google : hors-ligne, ou déploiement non public "
+      + "(Apps Script → Déployer → Gérer les déploiements : accès « Tout le monde », URL en /exec)"); err.offline = true; throw err;
+  }
   return parseReply(res);
 }
 async function parseReply(res){
   const text = await res.text();
   try { return JSON.parse(text); }
   catch(e){
-    throw new Error("Réponse illisible de Google. L'URL doit être celle d'une Web App Apps Script finissant par /exec (statut HTTP " + res.status + ").");
+    const where = String(res.url||'');
+    if (/accounts\.google\.com/i.test(where))
+      throw new Error("Google r\u00e9clame ta connexion : cette URL est reservee a ton compte. "
+        + "Dans Apps Script : <b>Deployer \u2192 Gerer les deploiements</b> \u2192 <b>Qui peut accéder = Tout le monde</b>, "
+        + "puis utilise l'URL qui finit par <b>/exec</b> (et non <b>/dev</b>, qui est un test). "
+        + "(statut HTTP " + res.status + ")");
+    throw new Error("Réponse illisible de Google (pas du JSON). URL attendue : celle de la Web App finissant par /exec "
+      + " \u2014 pas l'URL de l'editeur (/edit) ni le test (/dev). (statut HTTP " + res.status + ")");
   }
 }
 
@@ -1165,10 +1175,29 @@ async function delVersement(childId, rule){
 }
 
 /* ---- Gestion des comptes ---- */
+/* Reconnaît une URL Apps Script même collée sans /exec (URL de l’éditeur /edit, /usercode, lien de déploiement) */
+function execUrl(u){
+  u = String(u||'').trim();
+  if (!u) return '';
+  const m = u.match(/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]+)/i);
+  if (m) return 'https://script.google.com/macros/s/' + m[1] + '/exec';  /* /dev et /edit sont corriges */
+  return u;
+}
+
+function linkEditor(u){
+  const m = String(u||'').match(/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]+)/i);
+  if (!m) return '';
+  return '<div class="hint"><a href="https://script.google.com/macros/s/'+m[1]+'/edit" target="_blank" rel="noopener">'
+       + 'Ouvrir l\u2019éditeur Apps Script de ce script</a> → bouton <b>Déployer → Gérer les déploiements</b> : '
+       + 'l\u2019URL exacte de la Web App y est affichée.</div>';
+}
+
 function openSettings(section){
   const html = '<div>'
    + '<label class="f">URL de la Web App Google Sheets (se terminant par <code class="k">/exec</code>)</label>'
    + '<input id="s-url" inputmode="url" placeholder="https://script.google.com/macros/s/XXXX/exec" value="'+esc(state.url)+'">'
+   + '<div class="hint">Trouver cette URL : Apps Script → <b>Déployer → Gérer les déploiements</b> — « URL de l’application Web », et <b>Qui peut accéder : Tout le monde</b>. Une URL en <code class="k">/dev</code> (test) ou en <code class="k">/macros/library/d/…</code> ne fonctionne pas.</div>'
+   + linkEditor(state.url)
    + '<div class="row2" style="margin-top:10px"><div><button class="btn primary" id="s-save">Enregistrer</button></div>'
    + '<div><button class="btn" id="s-test">Tester la connexion</button></div></div>'
    + (state.meta ? '<div class="hint">Feuille connectée : <b>'+esc(state.meta.nom||'?')+'</b> · <a href="https://docs.google.com/spreadsheets/d/'+esc(state.meta.id||'')+'" target="_blank" rel="noopener">ouvrir dans Google Sheets</a></div>':'')
@@ -1194,18 +1223,18 @@ function openSettings(section){
 
   openSheet('Réglages', html, ()=>{
     q('#s-save').onclick = ()=>{
-      const u = q('#s-url').value.trim();
-      if (u && !/\/exec\/?$/i.test(u)) { toast('Cette URL ne finit pas par /exec : vérifie le déploiement Apps Script'); }
+      const u = execUrl(q('#s-url').value);
+      if (u && q('#s-url').value.trim() !== u) { q('#s-url').value = u; toast('URL corrig\u00e9e en .../exec : c\u2019est la bonne forme, elle a \u00e9t\u00e9 corrig\u00e9e.'); }
       state.url = u; localStorage.setItem(K.url, u);
       closeSheet(); refresh(true);
     };
     q('#s-test').onclick = async ()=>{
-      const u = q('#s-url').value.trim();
+      const u = execUrl(q('#s-url').value);
       if (!u){ toast('URL vide — le mode démo est utilisé'); return; }
-      const prev = state.url; state.url = u;
+      const prev = state.url, pd = state.demo; state.url = u; state.demo = false;
       try { const d = await api({action:'ping'}); toast('Connexion OK' + (d.spreadsheet?' · feuille « '+esc(d.spreadsheet.nom)+' »':'')); }
-      catch(e){ toast('Échec : '+e.message); }
-      state.url = prev;
+      catch(e){ toast('ECHEC : '+e.message); }
+      state.url = prev; state.demo = pd;
     };
     qa('[data-acc]').forEach(b=> b.onclick = ()=>openAccountForm(b.dataset.acc));
     q('#s-addacc').onclick = ()=>openAccountForm(null);
@@ -1297,9 +1326,10 @@ function showSetup(){
      + '<code class="k">versements</code> (colonnes <code class="k">uid</code>, <code class="k">id_enfant</code>, '
      + '<code class="k">montant</code>, <code class="k">date_debut</code>, <code class="k">date_fin</code>, '
      + '<code class="k">commentaire</code>) : une ligne = un versement mensuel. Le script crée les onglets des enfants.<br>'
-     + '<b>2.</b> Menu <b>Extensions → Apps Script</b> : colle le code <b>appscript.gs</b> du projet, puis '
-     + '<b>Déployer → Nouveau déploiement → Application Web → Tout le monde</b>.<br>'
-     + '<b>3.</b> Copie l\'URL finissant par <code class="k">/exec</code> et colle-la ci-dessous.'
+      + '<b>2.</b> Menu <b>Extensions → Apps Script</b> : colle le code <b>appscript.gs</b>, <b>Fichier → Enregistrer</b>.<br>'
+      + '<b>3.</b> Bouton <b>Déployer → Nouveau déploiement</b> → engrenage <b>Application Web</b> → Exécuter en tant que <b>Moi</b>, Accès <b>Tout le monde</b> → <b>Déployer</b> → autoriser (avertissement « Non vérifié » : <b>Avancé → Aller au projet → Autoriser</b>).<br>'
+      + '<b>4.</b> La fenêtre « Déploiement réussi » affiche <b>URL de l’application Web</b> : c’est celle qu’il faut copier. Perdue ? <b>Déployer → Gérer les déploiements</b> : elle est affichée là. Ce n’est <b>pas</b> l’URL de la barre de l’éditeur (elle finit par <code class="k">/edit</code>).<br>'
+      + '<b>5.</b> Colle cette URL ci-dessous (elle finit par <code class="k">/exec</code>).'
    + '</div>'
    + '<label class="f">URL de la feuille (Apps Script)</label>'
    + '<input id="u-url" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/AKfyc…/exec">'
@@ -1309,8 +1339,10 @@ function showSetup(){
    + '<div class="foot">Sur iPhone : Partager → « Ajouter à l\'écran d\'accueil ».</div>'
    + '</div>';
   q('#u-go').onclick = ()=>{
-    const u = q('#u-url').value.trim();
-    if (!/^https:\/\//i.test(u)){ toast('Colle l\'URL complète, en https://'); return; }
+    const raw = q('#u-url').value.trim();
+    if (!/^https:\/\//i.test(raw)){ toast('Colle l\'URL compl\u00e8te, en https://'); return; }
+    const u = execUrl(raw);
+    if (u !== raw) toast('URL corrig\u00e9e : elle a \u00e9t\u00e9 transform\u00e9e en .../exec');
     localStorage.setItem(K.url, u); location.href = location.pathname;
   };
   q('#u-demo').onclick = ()=>{ localStorage.setItem(K.demo,'1'); location.href = location.pathname; };
@@ -1336,7 +1368,7 @@ window.addEventListener('offline', ()=>{ state.offline = true; render(); });
 /* ---------------- Démarrage ---------------- */
 (async function boot(){
   q('#version').textContent = 'v' + VERSION;
-  state.url = localStorage.getItem(K.url) || params.get('url') || '';
+  const rawUrl = localStorage.getItem(K.url) || params.get('url') || ''; state.url = execUrl(rawUrl); if (rawUrl && state.url !== rawUrl) localStorage.setItem(K.url, state.url);
   state.demo = params.get('demo')==='1' || localStorage.getItem(K.demo)==='1';
   state.childFilter = params.get('enfant') || params.get('enfant_id') || '';
   if (params.get('demo')==='1') localStorage.setItem(K.demo,'1');

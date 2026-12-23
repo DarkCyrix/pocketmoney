@@ -49,6 +49,33 @@ c'est une **règle de versement mensuel** que l'appli applique toute seule le 1�
 4. Copie l'URL qui finit par **`/exec`** (ouvre-la dans un navigateur : tu dois voir un JSON `PocketMoney fonctionne`).
 5. Dans l'appli : **⚙︎ → coller l'URL → Enregistrer**, puis bouton **Initialiser la feuille**.
 
+### Où trouver l'URL `/exec` (et pourquoi `/dev` ne marche pas)
+
+Il y a quatre URL différentes autour d'un Apps Script, une seule est utilisable ici :
+
+| URL | À quoi elle sert | Dans l'appli |
+|---|---|---|
+| `…/macros/s/XXXX/edit` | l'**éditeur** de code (l'URL de la barre du navigateur) | non |
+| `…/macros/s/XXXX/dev` | le **test** : réservé à ton compte Google, demande une connexion | non |
+| `…/macros/library/d/<id>/1` | la **bibliothèque** rattachée à la feuille | non |
+| `…/macros/s/XXXX/exec` | le **déploiement** de l'application Web | **oui** |
+
+Pour l'obtenir, dans l'éditeur Apps Script (et non dans Sheets) :
+
+1. Bouton **Déployer** (en haut à droite) → **Nouveau déploiement**.
+2. Engrenage *Sélectionner une configuration* → **Application Web**.
+3. *Description* : `v1` · *Exécuter en tant que* : **Moi** · *Qui peut accéder* : **Tout le monde**.
+4. **Déployer** → autoriser l'accès (avertissement *Google n'a pas vérifié ce projet* : **Avancé → Aller au projet (nom du projet) → Autoriser**).
+5. La fenêtre **Déploiement réussi** affiche **URL de l'application Web** : c'est celle qu'il faut copier.
+6. Elle se retrouve plus tard ici : **Déployer → Gérer les déploiements** → ligne *Application Web* → icone copier.
+
+**Vérification en 2 secondes** : ouvre cette URL suivie de `?action=ping` dans un navigateur, par exemple
+`https://script.google.com/macros/s/XXXX/exec?action=ping`. Si tu vois du JSON (`{"ok":true,…}`), c'est la bonne.
+Si Google affiche une page de connexion, le déploiement est en accès *Moi* (ou il n'existe pas) : recommence l'étape 3 avec **Tout le monde**.
+
+Dans l'appli, une URL collée en `/dev` ou `/edit` est **réécrite automatiquement en `/exec`**, et le bouton
+**Tester la connexion** (⚙︎ Réglages) indique précisément ce qui bloque.
+
 ### Initialiser la feuille tout seul
 
 Le bouton **Initialiser la feuille (comptes, versements, onglets)** — ou l'URL
