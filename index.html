@@ -155,6 +155,9 @@ input[type=color]{padding:4px;height:46px}
 .steps{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;font-size:14px;line-height:1.6;box-shadow:var(--shadow)}
 .steps b{color:var(--text)}
 .setup .btn{margin-top:12px;flex:none}
+.steps .btn{margin:10px 0 2px;flex:none;font-size:14px;padding:12px 10px}
+.steps .btn.done{background:#f0fdf4;border-color:#bbf7d0;color:#166534}
+@media (prefers-color-scheme: dark){ .steps .btn.done{background:#10241a;border-color:#20462f;color:#bbf7d0} }
 code.k{background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:2px 6px;font-size:13px}
 
 /* ==================== Notifications ==================== */
@@ -206,17 +209,667 @@ code.k{background:var(--soft);border:1px solid var(--line);border-radius:7px;pad
    ===================================================================== */
 
 const VERSION = '1.5';
-const K = { url:'pm.url', demo:'pm.demo', queue:'pm.queue', cache:'pm.cache' };
+const K = { url:'pm.url', demo:'pm.demo', queue:'pm.queue', cache:'pm.cache', lang:'pm.lang' };
 const params = new URLSearchParams(location.search);
+/* =====================================================================
+   Langues : fr / en / es. La langue par defaut est celle du navigateur,
+   sauf choix manuel (pm.lang) ou ?lang=xx dans l’URL.
+   ===================================================================== */
+const LANGS = {fr:'Français', en:'English', es:'Español'};
+const I18N = {
+ fr: {
+  "cat.poche": "Argent de poche",
+  "cat.cadeau": "Cadeau",
+  "cat.depense": "Dépense",
+  "cat.jeux": "Jeux",
+  "cat.sortie": "Sortie",
+  "cat.epargne": "Épargne",
+  "cat.autre": "Autre",
+  "head.loading": "chargement…",
+  "head.refresh": "Actualiser depuis Google Sheets",
+  "head.settings": "Réglages",
+  "head.history": "Historique",
+  "head.foot": "PocketMoney {v} · données dans Google Sheets",
+  "banner.sheets": "<b>Google Sheets :</b> {e}",
+  "banner.fix_url": "Régler l’URL",
+  "banner.demo": "<b>Mode démo</b> : les données restent sur cet iPhone. ",
+  "banner.demo_reset": "réinitialiser la démo",
+  "banner.demo_off": "quitter la démo",
+  "banner.offline": "Hors-ligne : {n} écriture(s) en attente, renvoyées automatiquement.",
+  "sync.at": "synchro {t}",
+  "sync.never": "jamais synchronisé",
+  "sync.demo": "démo",
+  "sync.pending": "{n} en attente",
+  "sync.offline": "hors-ligne",
+  "tx.sent.one": "{n} écriture envoyée",
+  "tx.sent.many": "{n} écritures envoyées",
+  "tx.deleted": "Écriture supprimée",
+  "tx.undo": "Rétablir",
+  "tx.pending": "en attente",
+  "credit.label": "Versement mensuel",
+  "credit.auto": "versement automatique",
+  "range.since_start": "depuis le début",
+  "range.since": "depuis {m}",
+  "range.starting": "à partir de {m}",
+  "range.no_end": ", sans date de fin",
+  "range.to": " → {m}",
+  "first.of": "le 1er {m}",
+  "err.no_url": "Aucune URL de feuille configurée",
+  "err.bad_answer": "Réponse illisible de Google",
+  "err.sheet_error": "Erreur renvoyée par la feuille Google",
+  "err.offline": "Pas de connexion à Google : hors-ligne, ou déploiement non public (Apps Script → Déployer → Gérer les déploiements : accès « Tout le monde », URL en /exec)",
+  "err.write_refused": "Écriture refusée : {e}",
+  "err.queued": "Hors-ligne : écriture mise en attente",
+  "err.write_fail": "Échec de l’écriture : {e}",
+  "err.fail": "Échec : {e}",
+  "err.bad_answer_sheet": "Réponse illisible de Google",
+  "render.accounts.one": "{n} compte",
+  "render.accounts.many": "{n} comptes",
+  "render.total": " au total",
+  "render.loading": "Chargement de la feuille Google…",
+  "render.none": "Aucun compte trouvé.<br>Vérifie le premier onglet de la feuille (colonnes <code class=\"k\">id</code> <code class=\"k\">nom</code> <code class=\"k\">montant_mensuel</code> <code class=\"k\">couleur</code>), ou <button id=\"add-first\" style=\"color:var(--accent);font-weight:700\">ajouter un enfant</button>.",
+  "card.per_month": "{m} / mois",
+  "card.no_monthly": "sans versement mensuel",
+  "card.entries_one": " · {n} écriture",
+  "card.entries_many": " · {n} écritures",
+  "card.current": "solde actuel",
+  "card.next": "prochain versement {m} {d}",
+  "card.spent_of": "{month} : {spent} dépensés sur {budget}",
+  "card.over": "dépassement",
+  "card.minus": "− Retirer",
+  "card.plus": "+ Ajouter",
+  "card.no_tx": "Aucune transaction",
+  "form.account_of": "Compte de <b style=\"color:var(--text)\">{n}</b> · solde {s}",
+  "form.out": "Retirer",
+  "form.in": "Ajouter",
+  "form.amount": "Montant (€)",
+  "form.category": "Catégorie",
+  "form.comment": "Commentaire (facultatif)",
+  "form.comment_ph": "ex : bonbons chez le boulanger",
+  "form.date": "Date",
+  "form.time": "Heure",
+  "form.save_edit": "Enregistrer les modifications",
+  "form.editing_of": "Modification de la transaction du {d}",
+  "form.title_edit": "Modifier la transaction",
+  "form.title_add": "Ajouter de l’argent",
+  "form.title_minus": "Retirer de l’argent",
+  "form.invalid_amount": "Montant invalide",
+  "form.done_for": "{s} pour {n}",
+  "form.undo": "Annuler",
+  "form.modified": "Transaction modifiée",
+  "child.stat_balance": "Solde",
+  "child.stat_credit_month": "Versements ce mois",
+  "child.stat_spent_month": "Dépensé ce mois",
+  "child.stat_budget_left": "Reste du budget",
+  "child.spark": "Solde de fin de mois, 8 derniers mois",
+  "child.rules_title": "Versements mensuels",
+  "child.status_upcoming": "à venir",
+  "child.status_over": "terminé",
+  "child.status_active": "en cours",
+  "child.first_payment": "premier versement {d}",
+  "child.until": " jusqu’à {m}",
+  "child.since_history": "depuis le début de l’historique",
+  "child.no_end": " · sans date de fin",
+  "child.no_rules": "Aucun versement programmé",
+  "child.add_rule": "+ Ajouter un versement mensuel",
+  "child.spend_title": "Dépenses de {m}",
+  "child.filter": "Filtrer par mois",
+  "child.all_months": "Tous les mois",
+  "child.edit_account": "Modifier le compte (nom, couleur)",
+  "child.export_csv": "Exporter en CSV",
+  "child.movements": "Mouvements",
+  "child.no_mov": "Aucun mouvement",
+  "child.no_mov_month": "Aucun mouvement ce mois-là",
+  "child.sheet_title": "{n} — compte",
+  "ve.child": "Enfant",
+  "ve.amount": "Montant mensuel (€)",
+  "ve.start": "Date de début (le premier versement a lieu ce 1er du mois)",
+  "ve.end_on": "Une date de fin",
+  "ve.ph_comment": "ex : argent de poche, à réduire en juin",
+  "ve.save_edit": "Enregistrer la règle",
+  "ve.save_new": "Créer le versement mensuel",
+  "ve.hint": "L’argent est crédité automatiquement le <b>1er de chaque mois</b> : rien à saisir dans l’appli. Laisse la date de début vide pour compter depuis le début de l’historique.",
+  "ve.title_edit": "Modifier le versement mensuel",
+  "ve.title_new": "Nouveau versement mensuel",
+  "ve.end_before_start": "La date de fin est avant la date de début",
+  "ve.edited": "Versement modifié",
+  "ve.created": "Versement mensuel créé",
+  "ve.confirm_del": "Supprimer ce versement mensuel ({m} / mois) ?",
+  "ve.deleted": "Versement supprimé",
+  "link.open_script": "Ouvrir ce script dans Apps Script",
+  "link.open_sheet": "Ouvrir le script Apps Script de ta feuille",
+  "link.tail": " → bouton <b>Déployer → Gérer les déploiements</b> : la bonne URL (finissant par <code class=\"k\">/exec</code>) y est affichée.",
+  "set.url_label": "URL de la Web App Google Sheets (se terminant par <code class=\"k\">/exec</code>)",
+  "set.url_hint": "La seule URL qui fonctionne est celle affichée dans <b>Déployer → Gérer les déploiements</b> → bouton <b>Copier</b> : <code class=\"k\">https://script.google.com/macros/s/…/exec</code>, avec <b>Qui a accès : Tout le monde</b>. Ne fonctionne pas : l’URL de la barre de l’éditeur (<code class=\"k\">/edit</code>), le test (<code class=\"k\">/dev</code>), ni la liaison feuille ↔ script (<code class=\"k\">/macros/library/d/…</code>).",
+  "set.id_hint": "Identifiant actuellement enregistré : <code class=\"k\">{id}</code>. Il doit être <b>identique</b> à celui de l’URL de l’application Web dans <b>Gérer les déploiements</b>.",
+  "set.none": "aucun",
+  "set.test_hint": "Test rapide : <button class=\"btn tiny\" id=\"s-open\">Ouvrir le test dans un onglet</button>. Tu dois y voir du JSON <code class=\"k\">{&#34;ok&#34;:true}</code>. Si Google affiche une page de connexion, l’URL enregistrée n’est pas celle du déploiement public (chaque déploiement a son propre identifiant).",
+  "set.save": "Enregistrer",
+  "set.test": "Tester la connexion",
+  "set.sheet_head": "Feuille connectée : ",
+  "set.sheet_link": "ouvrir dans Google Sheets",
+  "set.init": "Initialiser la feuille (comptes, versements, onglets)",
+  "set.init_hint": "Ce bouton crée les onglets <code class=\"k\">comptes</code> et <code class=\"k\">versements</code>, un onglet par enfant, et ajoute les versements mensuels de départ (Sarah 20 €, Clément 15 € dès le 01/01/2027) <b>sans effacer ni dupliquer</b> ce qui existe déjà — tu peux le relancer plusieurs fois. À faire une fois, juste après le déploiement de l’Apps Script. Détail de la mise en place : <b>README.md</b> du projet.",
+  "set.accounts": "Comptes",
+  "set.acc_tab": "onglet « {id} »",
+  "set.acc_no_rule": "sans versement programmé",
+  "set.acc_balance": " · solde {s}",
+  "set.no_accounts": "Aucun compte",
+  "set.add_child": "+ Ajouter un enfant",
+  "set.data": "Données",
+  "set.csv": "Export CSV complet",
+  "set.clear": "Effacer le cache local",
+  "set.demo_on": "Quitter le mode démo",
+  "set.demo_off": "Essayer le mode démo",
+  "set.queue_flush": "Renvoyer les écritures en attente",
+  "set.queue_empty": "Aucune écriture en attente",
+  "set.cache_hint": "Le cache local sert à afficher l’appli hors-ligne ; la source des données reste la feuille Google.",
+  "set.bad_url": "URL non reconnue : il faut l’URL d’une application Web Apps Script (<b>/macros/s/…/exec</b>).",
+  "set.url_empty": "URL vide — le mode démo est utilisé",
+  "set.ok": "Connexion OK",
+  "set.sheet_suffix": " · feuille « {n} »",
+  "set.fail": "ECHEC : {e}",
+  "set.cache_cleared": "Cache effacé",
+  "set.sent": "{n} écriture(s) envoyée(s)",
+  "set.nothing": "Rien à renvoyer",
+  "set.init_done": "Feuille initialisée",
+  "set.init_fail": "Initialisation impossible : {e}",
+  "set.lang": "Langue",
+  "set.lang_hint": "Langue de l’application. Par défaut : celle du navigateur. Le choix est enregistré sur cet appareil.",
+  "set.lang_auto": "Automatique (navigateur)",
+  "acc.name": "Prénom",
+  "acc.name_ph": "Léo",
+  "acc.amount_hint": "Le montant mensuel se règle dans la fiche du compte, section <b>Versements mensuels</b> (une ou plusieurs lignes avec date de début et de fin).",
+  "acc.color": "Couleur du panneau",
+  "acc.tab": "Onglet Google Sheets associé",
+  "acc.tab_hint": " — le nom de l’onglet ne change pas quand tu changes le prénom.",
+  "acc.tab_new": "Un nouvel onglet <code class=\"k\" id=\"a-tab\">…</code> sera créé dans la feuille.",
+  "acc.save_edit": "Enregistrer",
+  "acc.save_new": "Créer le compte et son onglet",
+  "acc.del": "Supprimer ce compte (ses transactions seront archivées)",
+  "acc.title_edit": "Compte de {n}",
+  "acc.title_new": "Nouveau compte",
+  "acc.need_name": "Prénom requis",
+  "acc.exists": "Un compte « {id} » existe déjà : change le prénom",
+  "acc.updated": "Compte mis à jour",
+  "acc.created": "Compte créé",
+  "acc.confirm_del": "Supprimer le compte de {n} ? Son onglet de transactions sera renommé « archive_{id} ».",
+  "acc.deleted": "Compte supprimé (transactions archivées)",
+  "csv.exported": "CSV exporté ({n} lignes)",
+  "setup.lead": "Gestion de l’argent de poche : un compte par enfant, son solde, ses entrées et sorties — le tout enregistré dans une feuille Google Sheets.",
+  "setup.s1": "<b>1.</b> Dans Google Sheets, crée une feuille avec un onglet <code class=\"k\">comptes</code> (colonnes <code class=\"k\">id</code>, <code class=\"k\">nom</code>, <code class=\"k\">couleur</code>) et un onglet <code class=\"k\">versements</code> (colonnes <code class=\"k\">uid</code>, <code class=\"k\">id_enfant</code>, <code class=\"k\">montant</code>, <code class=\"k\">date_debut</code>, <code class=\"k\">date_fin</code>, <code class=\"k\">commentaire</code>) : une ligne = un versement mensuel. Le script crée les onglets des enfants.<br>",
+  "setup.s2": "<b>2.</b> Menu <b>Extensions → Apps Script</b> : colle le code <b>appscript.gs</b>, <b>Fichier → Enregistrer</b>.<br>",
+  "setup.s3": "<b>3.</b> Bouton <b>Déployer → Nouveau déploiement</b> → engrenage <b>Application Web</b> → Exécuter en tant que <b>Moi</b>, Accès <b>Tout le monde</b> → <b>Déployer</b> → autoriser (avertissement « Non vérifié » : <b>Avancé → Aller au projet → Autoriser</b>).<br>",
+  "setup.s4": "<b>4.</b> La fenêtre « Déploiement réussi » affiche <b>URL de l’application Web</b> : c’est celle qu’il faut copier. Perdue ? <b>Déployer → Gérer les déploiements</b> : elle est affichée là. Ce n’est <b>pas</b> l’URL de la barre de l’éditeur (elle finit par <code class=\"k\">/edit</code>).<br>",
+  "setup.s5": "<b>5.</b> Colle cette URL ci-dessous (elle finit par <code class=\"k\">/exec</code>).",
+  "setup.copy": "Copier le script appscript.gs",
+  "setup.copy_done": "Script copié ({n} lignes)",
+  "setup.copy_hint": "Ou <a href=\"appscript.gs\" target=\"_blank\" rel=\"noopener\">ouvrir appscript.gs</a> dans un onglet et copier le texte à la main.",
+  "setup.url_label": "URL de la feuille (Apps Script)",
+  "setup.later": "Tu pourras la modifier plus tard dans ⚙︎ Réglages.",
+  "setup.go": "Commencer",
+  "setup.demo": "Explorer en mode démo (sans feuille)",
+  "setup.iphone": "Sur iPhone : Partager → « Ajouter à l’écran d’accueil ».",
+  "setup.need_url": "Colle l’URL complète, en https://",
+  "setup.not_deploy": "Cette URL n’est pas un déploiement Apps Script (elle doit contenir <b>/macros/s/…/exec</b>). Dans Sheets : <b>Extensions → Apps Script</b>, puis bouton <b>Déployer → Gérer les déploiements</b>.",
+  "setup.url_fixed": "URL corrigée : /dev ou /edit remplacé par <b>/exec</b>",
+  "copy.read_fail": "Impossible de lire appscript.gs sur ce serveur : ouvre-le depuis le lien ci-dessous.",
+  "copy.toast": "Script <b>appscript.gs</b> copié ({n} lignes) : colle-le dans l’éditeur Apps Script.",
+  "copy.fail": "Copie impossible : sélectionne le texte depuis <a href=\"appscript.gs\" target=\"_blank\" rel=\"noopener\">appscript.gs</a>.",
+  "demo.tabs": "{n} onglet(s) prêt(s)",
+  "demo.accounts": "{n} compte(s) créé(s)",
+  "demo.credits": "{n} versement(s) ajouté(s)",
+  "demo.already": "{n} élément(s) déjà présent(s)",
+ },
+ en: {
+  "cat.poche": "Pocket money",
+  "cat.cadeau": "Gift",
+  "cat.depense": "Spending",
+  "cat.jeux": "Games",
+  "cat.sortie": "Outing",
+  "cat.epargne": "Savings",
+  "cat.autre": "Other",
+  "head.loading": "loading…",
+  "head.refresh": "Refresh from Google Sheets",
+  "head.settings": "Settings",
+  "head.history": "History",
+  "head.foot": "PocketMoney {v} · data in Google Sheets",
+  "banner.sheets": "<b>Google Sheets:</b> {e}",
+  "banner.fix_url": "Set the URL",
+  "banner.demo": "<b>Demo mode</b>: the data stays on this phone. ",
+  "banner.demo_reset": "reset the demo",
+  "banner.demo_off": "quit the demo",
+  "banner.offline": "Offline: {n} pending entries, sent automatically.",
+  "sync.at": "synced {t}",
+  "sync.never": "never synced",
+  "sync.demo": "demo",
+  "sync.pending": "{n} pending",
+  "sync.offline": "offline",
+  "tx.sent.one": "{n} entry sent",
+  "tx.sent.many": "{n} entries sent",
+  "tx.deleted": "Entry deleted",
+  "tx.undo": "Undo",
+  "tx.pending": "pending",
+  "credit.label": "Monthly allowance",
+  "credit.auto": "automatic allowance",
+  "range.since_start": "since the beginning",
+  "range.since": "since {m}",
+  "range.starting": "starting {m}",
+  "range.no_end": ", no end date",
+  "range.to": " → {m}",
+  "first.of": "{m} 1st",
+  "err.no_url": "No spreadsheet URL set",
+  "err.bad_answer": "Unreadable answer from Google",
+  "err.sheet_error": "Error returned by the Google sheet",
+  "err.offline": "No connection to Google: you are offline, or the deployment is not public (Apps Script → Deploy → Manage deployments: access “Anyone”, URL ending with /exec)",
+  "err.write_refused": "Write refused: {e}",
+  "err.queued": "Offline: entry put on hold",
+  "err.write_fail": "Write failed: {e}",
+  "err.fail": "Failed: {e}",
+  "err.bad_answer_sheet": "Unreadable answer from Google",
+  "render.accounts.one": "{n} account",
+  "render.accounts.many": "{n} accounts",
+  "render.total": " total",
+  "render.loading": "Loading the Google sheet…",
+  "render.none": "No account found.<br>Check the first tab of the sheet (columns <code class=\"k\">id</code>, <code class=\"k\">nom</code>, <code class=\"k\">montant_mensuel</code>, <code class=\"k\">couleur</code>), or <button id=\"add-first\" style=\"color:var(--accent);font-weight:700\">add a child</button>.",
+  "card.per_month": "{m} / month",
+  "card.no_monthly": "no monthly allowance",
+  "card.entries_one": " · {n} entry",
+  "card.entries_many": " · {n} entries",
+  "card.current": "current balance",
+  "card.next": "next allowance {m} on {d}",
+  "card.spent_of": "{month}: {spent} spent of {budget}",
+  "card.over": "over budget",
+  "card.minus": "− Take away",
+  "card.plus": "+ Add",
+  "card.no_tx": "No transaction yet",
+  "form.account_of": "<b style=\"color:var(--text)\">{n}</b>’s account · balance {s}",
+  "form.out": "Take away",
+  "form.in": "Add",
+  "form.amount": "Amount (€)",
+  "form.category": "Category",
+  "form.comment": "Note (optional)",
+  "form.comment_ph": "e.g. sweets at the bakery",
+  "form.date": "Date",
+  "form.time": "Time",
+  "form.save_edit": "Save changes",
+  "form.editing_of": "Editing the transaction of {d}",
+  "form.title_edit": "Edit the transaction",
+  "form.title_add": "Add money",
+  "form.title_minus": "Take money out",
+  "form.invalid_amount": "Invalid amount",
+  "form.done_for": "{s} for {n}",
+  "form.undo": "Undo",
+  "form.modified": "Transaction edited",
+  "child.stat_balance": "Balance",
+  "child.stat_credit_month": "Allowance this month",
+  "child.stat_spent_month": "Spent this month",
+  "child.stat_budget_left": "Budget left",
+  "child.spark": "End-of-month balance, last 8 months",
+  "child.rules_title": "Monthly allowances",
+  "child.status_upcoming": "upcoming",
+  "child.status_over": "ended",
+  "child.status_active": "active",
+  "child.first_payment": "first payment {d}",
+  "child.until": " until {m}",
+  "child.since_history": "since the start of the history",
+  "child.no_end": " · no end date",
+  "child.no_rules": "No scheduled allowance",
+  "child.add_rule": "+ Add a monthly allowance",
+  "child.spend_title": "Spending in {m}",
+  "child.filter": "Filter by month",
+  "child.all_months": "All months",
+  "child.edit_account": "Edit the account (name, colour)",
+  "child.export_csv": "Export as CSV",
+  "child.movements": "Transactions",
+  "child.no_mov": "No transaction",
+  "child.no_mov_month": "No transaction this month",
+  "child.sheet_title": "{n} — account",
+  "ve.child": "Child",
+  "ve.amount": "Monthly amount (€)",
+  "ve.start": "Start date (the first payment is made on the 1st of that month)",
+  "ve.end_on": "An end date",
+  "ve.ph_comment": "e.g. pocket money, to be reduced in June",
+  "ve.save_edit": "Save the rule",
+  "ve.save_new": "Create the monthly allowance",
+  "ve.hint": "Money is credited automatically on the <b>1st of every month</b>: nothing to type in the app. Leave the start date empty to count from the start of the history.",
+  "ve.title_edit": "Edit the monthly allowance",
+  "ve.title_new": "New monthly allowance",
+  "ve.end_before_start": "The end date is before the start date",
+  "ve.edited": "Allowance updated",
+  "ve.created": "Monthly allowance created",
+  "ve.confirm_del": "Delete this monthly allowance ({m} / month)?",
+  "ve.deleted": "Allowance deleted",
+  "link.open_script": "Open this script in Apps Script",
+  "link.open_sheet": "Open the Apps Script of your sheet",
+  "link.tail": " → button <b>Deploy → Manage deployments</b>: the right URL (ending with <code class=\"k\">/exec</code>) is shown there.",
+  "set.url_label": "Google Sheets Web App URL (ending with <code class=\"k\">/exec</code>)",
+  "set.url_hint": "The only URL that works is the one shown in <b>Deploy → Manage deployments</b> → <b>Copy</b> button: <code class=\"k\">https://script.google.com/macros/s/…/exec</code>, with <b>Who has access: Anyone</b>. These do not work: the editor address bar URL (<code class=\"k\">/edit</code>), the test URL (<code class=\"k\">/dev</code>), nor the sheet ↔ script link (<code class=\"k\">/macros/library/d/…</code>).",
+  "set.id_hint": "Currently saved id: <code class=\"k\">{id}</code>. It must be <b>identical</b> to the one in the Web app URL under <b>Manage deployments</b>.",
+  "set.none": "none",
+  "set.test_hint": "Quick test: <button class=\"btn tiny\" id=\"s-open\">Open the test in a tab</button>. You should see the JSON <code class=\"k\">{&#34;ok&#34;:true}</code>. If Google shows a sign-in page, the saved URL is not the public deployment one (each deployment has its own id).",
+  "set.save": "Save",
+  "set.test": "Test the connection",
+  "set.sheet_head": "Connected sheet: ",
+  "set.sheet_link": "open in Google Sheets",
+  "set.init": "Initialise the sheet (accounts, allowances, tabs)",
+  "set.init_hint": "This button creates the <code class=\"k\">comptes</code> and <code class=\"k\">versements</code> tabs, one tab per child, and adds the starting monthly allowances (Sarah 20 €, Clément 15 € from 01/01/2027) <b>without erasing or duplicating</b> what already exists — you can run it several times. Do it once, right after deploying the Apps Script. Full setup details: the project <b>README.md</b> (English: <b>README.en.md</b>).",
+  "set.accounts": "Accounts",
+  "set.acc_tab": "tab “{id}”",
+  "set.acc_no_rule": "no scheduled allowance",
+  "set.acc_balance": " · balance {s}",
+  "set.no_accounts": "No account",
+  "set.add_child": "+ Add a child",
+  "set.data": "Data",
+  "set.csv": "Export full CSV",
+  "set.clear": "Clear the local cache",
+  "set.demo_on": "Leave demo mode",
+  "set.demo_off": "Try demo mode",
+  "set.queue_flush": "Send the pending entries",
+  "set.queue_empty": "No pending entry",
+  "set.cache_hint": "The local cache only shows the app offline; the data source remains the Google sheet.",
+  "set.bad_url": "URL not recognised: it must be the Apps Script Web app URL (<b>/macros/s/…/exec</b>).",
+  "set.url_empty": "Empty URL — demo mode is used",
+  "set.ok": "Connection OK",
+  "set.sheet_suffix": " · sheet “{n}”",
+  "set.fail": "FAILED: {e}",
+  "set.cache_cleared": "Cache cleared",
+  "set.sent": "{n} entry/entries sent",
+  "set.nothing": "Nothing to send",
+  "set.init_done": "Sheet initialised",
+  "set.init_fail": "Cannot initialise: {e}",
+  "set.lang": "Language",
+  "set.lang_hint": "App language. By default: the browser language. The choice is saved on this device.",
+  "set.lang_auto": "Automatic (browser)",
+  "acc.name": "First name",
+  "acc.name_ph": "Leo",
+  "acc.amount_hint": "The monthly amount is set in the account page, section <b>Monthly allowances</b> (one or more rows with a start and an end date).",
+  "acc.color": "Panel colour",
+  "acc.tab": "Matching Google Sheets tab",
+  "acc.tab_hint": " — the tab name does not change when you change the first name.",
+  "acc.tab_new": "A new tab <code class=\"k\" id=\"a-tab\">…</code> will be created in the sheet.",
+  "acc.save_edit": "Save",
+  "acc.save_new": "Create the account and its tab",
+  "acc.del": "Delete this account (its transactions will be archived)",
+  "acc.title_edit": "{n}’s account",
+  "acc.title_new": "New account",
+  "acc.need_name": "First name required",
+  "acc.exists": "An account “{id}” already exists: change the first name",
+  "acc.updated": "Account updated",
+  "acc.created": "Account created",
+  "acc.confirm_del": "Delete {n}’s account? Its transaction tab will be renamed “archive_{id}”.",
+  "acc.deleted": "Account deleted (transactions archived)",
+  "csv.exported": "CSV exported ({n} rows)",
+  "setup.lead": "Pocket money made simple: one account per child, its balance, its income and expenses — all stored in a Google Sheets spreadsheet.",
+  "setup.s1": "<b>1.</b> In Google Sheets, create a spreadsheet with a <code class=\"k\">comptes</code> tab (columns <code class=\"k\">id</code>, <code class=\"k\">nom</code>, <code class=\"k\">couleur</code>) and a <code class=\"k\">versements</code> tab (columns <code class=\"k\">uid</code>, <code class=\"k\">id_enfant</code>, <code class=\"k\">montant</code>, <code class=\"k\">date_debut</code>, <code class=\"k\">date_fin</code>, <code class=\"k\">commentaire</code>): one row = one monthly allowance. The script creates the children’s tabs.<br>",
+  "setup.s2": "<b>2.</b> Menu <b>Extensions → Apps Script</b>: paste the <b>appscript.gs</b> code, <b>File → Save</b>.<br>",
+  "setup.s3": "<b>3.</b> Button <b>Deploy → New deployment</b> → gear <b>Web app</b> → Execute as <b>Me</b>, Who has access <b>Anyone</b> → <b>Deploy</b> → authorise (the “Unverified” warning: <b>Advanced → Go to project → Authorise</b>).<br>",
+  "setup.s4": "<b>4.</b> The “Deployment successful” window shows the <b>Web app URL</b>: that is the one to copy. Lost it? <b>Deploy → Manage deployments</b>: it is shown there. It is <b>not</b> the editor address bar URL (that one ends with <code class=\"k\">/edit</code>).<br>",
+  "setup.s5": "<b>5.</b> Paste that URL below (it ends with <code class=\"k\">/exec</code>).",
+  "setup.copy": "Copy the appscript.gs script",
+  "setup.copy_done": "Script copied ({n} lines)",
+  "setup.copy_hint": "Or <a href=\"appscript.gs\" target=\"_blank\" rel=\"noopener\">open appscript.gs</a> in a tab and copy the text by hand.",
+  "setup.url_label": "Sheet URL (Apps Script)",
+  "setup.later": "You can change it later in ⚙︎ Settings.",
+  "setup.go": "Get started",
+  "setup.demo": "Explore in demo mode (no sheet)",
+  "setup.iphone": "On iPhone: Share → “Add to Home Screen”.",
+  "setup.need_url": "Paste the full URL, starting with https://",
+  "setup.not_deploy": "This URL is not an Apps Script deployment (it must contain <b>/macros/s/…/exec</b>). In Sheets: <b>Extensions → Apps Script</b>, then the <b>Deploy → Manage deployments</b> button.",
+  "setup.url_fixed": "URL fixed: /dev or /edit replaced with <b>/exec</b>",
+  "copy.read_fail": "Cannot read appscript.gs on this server: open it with the link below.",
+  "copy.toast": "The <b>appscript.gs</b> script is copied ({n} lines): paste it in the Apps Script editor.",
+  "copy.fail": "Cannot copy: select the text from <a href=\"appscript.gs\" target=\"_blank\" rel=\"noopener\">appscript.gs</a>.",
+  "demo.tabs": "{n} tab(s) ready",
+  "demo.accounts": "{n} account(s) created",
+  "demo.credits": "{n} allowance(s) added",
+  "demo.already": "{n} already present",
+ },
+ es: {
+  "cat.poche": "Mesada",
+  "cat.cadeau": "Regalo",
+  "cat.depense": "Gasto",
+  "cat.jeux": "Juegos",
+  "cat.sortie": "Salida",
+  "cat.epargne": "Ahorro",
+  "cat.autre": "Otros",
+  "head.loading": "cargando…",
+  "head.refresh": "Actualizar desde Google Sheets",
+  "head.settings": "Ajustes",
+  "head.history": "Historial",
+  "head.foot": "PocketMoney {v} · datos en Google Sheets",
+  "banner.sheets": "<b>Google Sheets:</b> {e}",
+  "banner.fix_url": "Configurar la URL",
+  "banner.demo": "<b>Modo demo</b>: los datos se quedan en este teléfono. ",
+  "banner.demo_reset": "reiniciar la demo",
+  "banner.demo_off": "salir de la demo",
+  "banner.offline": "Sin conexión: {n} entradas pendientes, enviadas automáticamente.",
+  "sync.at": "sincronizado {t}",
+  "sync.never": "nunca sincronizado",
+  "sync.demo": "demo",
+  "sync.pending": "{n} pendientes",
+  "sync.offline": "sin conexión",
+  "tx.sent.one": "{n} entrada enviada",
+  "tx.sent.many": "{n} entradas enviadas",
+  "tx.deleted": "Entrada eliminada",
+  "tx.undo": "Deshacer",
+  "tx.pending": "pendiente",
+  "credit.label": "Mesada mensual",
+  "credit.auto": "mesada automática",
+  "range.since_start": "desde el principio",
+  "range.since": "desde {m}",
+  "range.starting": "a partir de {m}",
+  "range.no_end": ", sin fecha de fin",
+  "range.to": " → {m}",
+  "first.of": "el 1 de {m}",
+  "err.no_url": "No hay URL de hoja configurada",
+  "err.bad_answer": "Respuesta ilegible de Google",
+  "err.sheet_error": "Error devuelto por la hoja de Google",
+  "err.offline": "Sin conexión con Google: sin internet, o el despliegue no es público (Apps Script → Desplegar → Administrar despliegues: acceso «Anyone», URL con /exec)",
+  "err.write_refused": "Escritura rechazada: {e}",
+  "err.queued": "Sin conexión: entrada en espera",
+  "err.write_fail": "Error al escribir: {e}",
+  "err.fail": "Error: {e}",
+  "err.bad_answer_sheet": "Respuesta ilegible de Google",
+  "render.accounts.one": "{n} cuenta",
+  "render.accounts.many": "{n} cuentas",
+  "render.total": " en total",
+  "render.loading": "Cargando la hoja de Google…",
+  "render.none": "Ninguna cuenta encontrada.<br>Comprueba la primera pestaña de la hoja (columnas <code class=\"k\">id</code>, <code class=\"k\">nom</code>, <code class=\"k\">montant_mensuel</code>, <code class=\"k\">couleur</code>), o <button id=\"add-first\" style=\"color:var(--accent);font-weight:700\">añadir un niño</button>.",
+  "card.per_month": "{m} / mes",
+  "card.no_monthly": "sin mesada mensual",
+  "card.entries_one": " · {n} entrada",
+  "card.entries_many": " · {n} entradas",
+  "card.current": "saldo actual",
+  "card.next": "próxima mesada {m} el {d}",
+  "card.spent_of": "{month}: {spent} gastados de {budget}",
+  "card.over": "excedido",
+  "card.minus": "− Retirar",
+  "card.plus": "+ Añadir",
+  "card.no_tx": "Ninguna transacción",
+  "form.account_of": "Cuenta de <b style=\"color:var(--text)\">{n}</b> · saldo {s}",
+  "form.out": "Retirar",
+  "form.in": "Añadir",
+  "form.amount": "Importe (€)",
+  "form.category": "Categoría",
+  "form.comment": "Comentario (opcional)",
+  "form.comment_ph": "ej. caramelos en la panadería",
+  "form.date": "Fecha",
+  "form.time": "Hora",
+  "form.save_edit": "Guardar los cambios",
+  "form.editing_of": "Edición de la transacción del {d}",
+  "form.title_edit": "Editar la transacción",
+  "form.title_add": "Añadir dinero",
+  "form.title_minus": "Retirar dinero",
+  "form.invalid_amount": "Importe no válido",
+  "form.done_for": "{s} para {n}",
+  "form.undo": "Deshacer",
+  "form.modified": "Transacción modificada",
+  "child.stat_balance": "Saldo",
+  "child.stat_credit_month": "Mesadas este mes",
+  "child.stat_spent_month": "Gastado este mes",
+  "child.stat_budget_left": "Presupuesto restante",
+  "child.spark": "Saldo a fin de mes, 8 últimos meses",
+  "child.rules_title": "Mesadas mensuales",
+  "child.status_upcoming": "próxima",
+  "child.status_over": "terminada",
+  "child.status_active": "en curso",
+  "child.first_payment": "primer pago {d}",
+  "child.until": " hasta {m}",
+  "child.since_history": "desde el principio del historial",
+  "child.no_end": " · sin fecha de fin",
+  "child.no_rules": "Sin mesada programada",
+  "child.add_rule": "+ Añadir una mesada mensual",
+  "child.spend_title": "Gastos de {m}",
+  "child.filter": "Filtrar por mes",
+  "child.all_months": "Todos los meses",
+  "child.edit_account": "Editar la cuenta (nombre, color)",
+  "child.export_csv": "Exportar a CSV",
+  "child.movements": "Movimientos",
+  "child.no_mov": "Ningún movimiento",
+  "child.no_mov_month": "Ningún movimiento este mes",
+  "child.sheet_title": "{n} — cuenta",
+  "ve.child": "Niño",
+  "ve.amount": "Importe mensual (€)",
+  "ve.start": "Fecha de inicio (el primer pago se hace el 1 de ese mes)",
+  "ve.end_on": "Una fecha de fin",
+  "ve.ph_comment": "ej. mesada, a reducir en junio",
+  "ve.save_edit": "Guardar la regla",
+  "ve.save_new": "Crear la mesada mensual",
+  "ve.hint": "El dinero se ingresa automáticamente el <b>1 de cada mes</b>: no hay que escribir nada en la app. Deja la fecha de inicio vacía para contar desde el principio del historial.",
+  "ve.title_edit": "Editar la mesada mensual",
+  "ve.title_new": "Nueva mesada mensual",
+  "ve.end_before_start": "La fecha de fin es anterior a la de inicio",
+  "ve.edited": "Mesada actualizada",
+  "ve.created": "Mesada mensual creada",
+  "ve.confirm_del": "¿Eliminar esta mesada mensual ({m} / mes)?",
+  "ve.deleted": "Mesada eliminada",
+  "link.open_script": "Abrir este script en Apps Script",
+  "link.open_sheet": "Abrir el Apps Script de tu hoja",
+  "link.tail": " → botón <b>Desplegar → Administrar despliegues</b>: allí aparece la URL correcta (termina con <code class=\"k\">/exec</code>).",
+  "set.url_label": "URL de la aplicación web de Google Sheets (termina con <code class=\"k\">/exec</code>)",
+  "set.url_hint": "La única URL que funciona es la que aparece en <b>Desplegar → Administrar despliegues</b> → botón <b>Copiar</b>: <code class=\"k\">https://script.google.com/macros/s/…/exec</code>, con <b>Quién tiene acceso: Anyone</b>. No funcionan: la URL de la barra del editor (<code class=\"k\">/edit</code>), la de prueba (<code class=\"k\">/dev</code>) ni el vínculo hoja ↔ script (<code class=\"k\">/macros/library/d/…</code>).",
+  "set.id_hint": "Identificador guardado actualmente: <code class=\"k\">{id}</code>. Debe ser <b>idéntico</b> al de la URL de la aplicación web en <b>Administrar despliegues</b>.",
+  "set.none": "ninguno",
+  "set.test_hint": "Prueba rápida: <button class=\"btn tiny\" id=\"s-open\">Abrir la prueba en una pestaña</button>. Deberías ver el JSON <code class=\"k\">{&#34;ok&#34;:true}</code>. Si Google muestra una página de inicio de sesión, la URL guardada no es la del despliegue público (cada despliegue tiene su propio identificador).",
+  "set.save": "Guardar",
+  "set.test": "Probar la conexión",
+  "set.sheet_head": "Hoja conectada: ",
+  "set.sheet_link": "abrir en Google Sheets",
+  "set.init": "Inicializar la hoja (cuentas, mesadas, pestañas)",
+  "set.init_hint": "Este botón crea las pestañas <code class=\"k\">comptes</code> y <code class=\"k\">versements</code>, una por niño, y añade las mesadas iniciales (Sarah 20 €, Clément 15 € desde 01/01/2027) <b>sin borrar ni duplicar</b> lo que ya existe — puedes lanzarlo varias veces. Hazlo una vez, justo tras desplegar el Apps Script. Detalles: <b>README.md</b> del proyecto (inglés: <b>README.en.md</b>).",
+  "set.accounts": "Cuentas",
+  "set.acc_tab": "pestaña «{id}»",
+  "set.acc_no_rule": "sin mesada programada",
+  "set.acc_balance": " · saldo {s}",
+  "set.no_accounts": "Ninguna cuenta",
+  "set.add_child": "+ Añadir un niño",
+  "set.data": "Datos",
+  "set.csv": "Exportar CSV completo",
+  "set.clear": "Borrar la caché local",
+  "set.demo_on": "Salir del modo demo",
+  "set.demo_off": "Probar el modo demo",
+  "set.queue_flush": "Enviar las entradas pendientes",
+  "set.queue_empty": "Ninguna entrada pendiente",
+  "set.cache_hint": "La caché local solo sirve para ver la app sin conexión; los datos siguen en la hoja de Google.",
+  "set.bad_url": "URL no reconocida: debe ser la URL de la aplicación web Apps Script (<b>/macros/s/…/exec</b>).",
+  "set.url_empty": "URL vacía — se usa el modo demo",
+  "set.ok": "Conexión correcta",
+  "set.sheet_suffix": " · hoja «{n}»",
+  "set.fail": "ERROR: {e}",
+  "set.cache_cleared": "Caché borrada",
+  "set.sent": "{n} entrada(s) enviada(s)",
+  "set.nothing": "Nada que enviar",
+  "set.init_done": "Hoja inicializada",
+  "set.init_fail": "No se puede inicializar: {e}",
+  "set.lang": "Idioma",
+  "set.lang_hint": "Idioma de la aplicación. Por defecto: el del navegador. La elección se guarda en este dispositivo.",
+  "set.lang_auto": "Automático (navegador)",
+  "acc.name": "Nombre",
+  "acc.name_ph": "Leo",
+  "acc.amount_hint": "El importe mensual se ajusta en la ficha de la cuenta, sección <b>Mesadas mensuales</b> (una o varias filas con fecha de inicio y fin).",
+  "acc.color": "Color del panel",
+  "acc.tab": "Pestaña de Google Sheets asociada",
+  "acc.tab_hint": " — el nombre de la pestaña no cambia al cambiar el nombre.",
+  "acc.tab_new": "Se creará una pestaña nueva <code class=\"k\" id=\"a-tab\">…</code> en la hoja.",
+  "acc.save_edit": "Guardar",
+  "acc.save_new": "Crear la cuenta y su pestaña",
+  "acc.del": "Eliminar esta cuenta (sus transacciones se archivarán)",
+  "acc.title_edit": "Cuenta de {n}",
+  "acc.title_new": "Nueva cuenta",
+  "acc.need_name": "Nombre requerido",
+  "acc.exists": "Ya existe una cuenta «{id}»: cambia el nombre",
+  "acc.updated": "Cuenta actualizada",
+  "acc.created": "Cuenta creada",
+  "acc.confirm_del": "¿Eliminar la cuenta de {n}? Su pestaña de transacciones pasará a llamarse «archive_{id}».",
+  "acc.deleted": "Cuenta eliminada (transacciones archivadas)",
+  "csv.exported": "CSV exportado ({n} filas)",
+  "setup.lead": "La mesada sin complicaciones: una cuenta por niño, su saldo, sus ingresos y gastos — todo guardado en una hoja de Google Sheets.",
+  "setup.s1": "<b>1.</b> En Google Sheets, crea una hoja con una pestaña <code class=\"k\">comptes</code> (columnas <code class=\"k\">id</code>, <code class=\"k\">nom</code>, <code class=\"k\">couleur</code>) y una pestaña <code class=\"k\">versements</code> (columnas <code class=\"k\">uid</code>, <code class=\"k\">id_enfant</code>, <code class=\"k\">montant</code>, <code class=\"k\">date_debut</code>, <code class=\"k\">date_fin</code>, <code class=\"k\">commentaire</code>): una fila = una mesada mensual. El script crea las pestañas de los niños.<br>",
+  "setup.s2": "<b>2.</b> Menú <b>Extensiones → Apps Script</b>: pega el código <b>appscript.gs</b>, <b>Archivo → Guardar</b>.<br>",
+  "setup.s3": "<b>3.</b> Botón <b>Desplegar → Nuevo despliegue</b> → engranaje <b>Web app</b> → Ejecutar como <b>Yo</b>, Quién tiene acceso <b>Anyone</b> → <b>Desplegar</b> → autorizar (aviso «No verificado»: <b>Avanzado → Ir al proyecto → Autorizar</b>).<br>",
+  "setup.s4": "<b>4.</b> La ventana «Desplegado con éxito» muestra la <b>URL de la aplicación web</b>: esa es la que hay que copiar. ¿Perdida? <b>Desplegar → Administrar despliegues</b>: allí aparece. <b>No</b> es la URL de la barra del editor (termina con <code class=\"k\">/edit</code>).<br>",
+  "setup.s5": "<b>5.</b> Pega esa URL abajo (termina con <code class=\"k\">/exec</code>).",
+  "setup.copy": "Copiar el script appscript.gs",
+  "setup.copy_done": "Script copiado ({n} líneas)",
+  "setup.copy_hint": "O <a href=\"appscript.gs\" target=\"_blank\" rel=\"noopener\">abrir appscript.gs</a> en una pestaña y copiar el texto a mano.",
+  "setup.url_label": "URL de la hoja (Apps Script)",
+  "setup.later": "Podrás cambiarla más tarde en ⚙︎ Ajustes.",
+  "setup.go": "Empezar",
+  "setup.demo": "Explorar en modo demo (sin hoja)",
+  "setup.iphone": "En iPhone: Compartir → «Añadir a la pantalla de inicio».",
+  "setup.need_url": "Pega la URL completa, con https://",
+  "setup.not_deploy": "Esta URL no es un despliegue de Apps Script (debe contener <b>/macros/s/…/exec</b>). En Sheets: <b>Extensiones → Apps Script</b>, y luego el botón <b>Desplegar → Administrar despliegues</b>.",
+  "setup.url_fixed": "URL corregida: /dev o /edit sustituidos por <b>/exec</b>",
+  "copy.read_fail": "No se puede leer appscript.gs en este servidor: ábrelo con el enlace de abajo.",
+  "copy.toast": "Script <b>appscript.gs</b> copiado ({n} líneas): pégalo en el editor de Apps Script.",
+  "copy.fail": "No se puede copiar: selecciona el texto desde <a href=\"appscript.gs\" target=\"_blank\" rel=\"noopener\">appscript.gs</a>.",
+  "demo.tabs": "{n} pestaña(s) lista(s)",
+  "demo.accounts": "{n} cuenta(s) creada(s)",
+  "demo.credits": "{n} mesada(s) añadida(s)",
+  "demo.already": "{n} ya presente(s)",
+ }
+};
+
+function pickLang(){
+  const forced = (params.get('lang') || localStorage.getItem(K.lang) || '').slice(0,2).toLowerCase();
+  if (LANGS[forced]) return forced;
+  if (forced === 'auto') localStorage.removeItem(K.lang);
+  const list = navigator.languages || [navigator.language || 'fr'];
+  for (const l of list){ const c = String(l||'').slice(0,2).toLowerCase(); if (LANGS[c]) return c; }
+  return 'fr';
+}
+let LANG = pickLang();
+function t(key, vars){
+  const d = I18N[LANG] || I18N.fr;
+  let s = (key in d) ? d[key] : (key in I18N.fr ? I18N.fr[key] : key);
+  if (vars) for (const k in vars) s = s.split('{'+k+'}').join(vars[k]);
+  return s;
+}
+/* Texte precede d'un separateur, vide si le texte est vide */
+function tsp(key, vars){ const s = t(key, vars); return s ? ' · ' + s.replace(/^\s*·\s*/, '') : ''; }
+function nfmt(key, n){ return t(n===1 ? key+'.one' : key+'.many', {n:n}); }
+function LOCALE(){ return LANG==='en' ? 'en-US' : (LANG==='es' ? 'es-ES' : 'fr-FR'); }
+function setLang(l){
+  if (l === 'auto' || !LANGS[l]){ localStorage.removeItem(K.lang); } else { localStorage.setItem(K.lang, l); }
+  LANG = pickLang(); applyLang();
+}
+function applyLang(){
+  document.documentElement.lang = LANG;
+  const rf = q('#btn-refresh'); if (rf) rf.title = t('head.refresh');
+  const st = q('#btn-settings'); if (st) st.title = t('head.settings');
+  const ft = q('.foot'); if (ft) ft.innerHTML = t('head.foot', {v:'v'+VERSION});
+}
+
 
 const CATS = [
-  {id:'poche',   label:'Argent de poche', emo:'💰'},
-  {id:'cadeau',  label:'Cadeau',          emo:'🎁'},
-  {id:'depense', label:'Dépense',         emo:'🍬'},
-  {id:'jeux',    label:'Jeux',            emo:'🎮'},
-  {id:'sortie',  label:'Sortie',          emo:'🎪'},
-  {id:'epargne', label:'Épargne',         emo:'🐷'},
-  {id:'autre',   label:'Autre',           emo:'📝'}
+  {id:'poche',   label:t('cat.poche'),   emo:'💰'},
+  {id:'cadeau',  label:t('cat.cadeau'),  emo:'🎁'},
+  {id:'depense', label:t('cat.depense'), emo:'🍬'},
+  {id:'jeux',    label:t('cat.jeux'),    emo:'🎮'},
+  {id:'sortie',  label:t('cat.sortie'),  emo:'🎪'},
+  {id:'epargne', label:t('cat.epargne'), emo:'🐷'},
+  {id:'autre',   label:t('cat.autre'),   emo:'📝'}
 ];
 const PALETTE = ['#14b8a6','#dc2626','#0ea5e9','#2563eb','#22c55e','#f97316','#f59e0b','#7c3aed','#db2777','#64748b'];
 
@@ -256,13 +909,17 @@ function cents(v){
   const n = parseFloat(s);
   return isNaN(n) ? NaN : Math.round(n*100);
 }
+function num(c){
+  return (Math.abs(c)/100).toLocaleString(LOCALE(),{minimumFractionDigits:2, maximumFractionDigits:2});
+}
 function money(c){
-  const a = (Math.abs(c)/100).toLocaleString('fr-FR',{minimumFractionDigits:2, maximumFractionDigits:2});
-  return (c<0?'\u2212':'') + a + ' €';
+  const a = num(c);
+  return (c<0?'\u2212':'') + (LANG==='en' ? '\u20ac'+a : a+' \u20ac');
 }
 function signed(c){
-  const a = (Math.abs(c)/100).toLocaleString('fr-FR',{minimumFractionDigits:2, maximumFractionDigits:2});
-  return (c<0?'\u2212 ':'+ ') + a + ' €';
+  const a = num(c);
+  return (c<0?'\u2212 ':'+ ') + (LANG==='en' ? '\u20ac'+a : a+' \u20ac');
+}
 }
 function slug(s){
   return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
@@ -295,9 +952,10 @@ function monthKey(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1); }
 function monthLabel(key){
   const [y,m] = key.split('-').map(Number);
   const d = new Date(y, (m||1)-1, 1);
-  return d.toLocaleDateString('fr-FR',{month:'long', year:'numeric'});
+  return d.toLocaleDateString(LOCALE(),{month:'long', year:'numeric'});
 }
-function dayLabel(d){ return d.toLocaleDateString('fr-FR',{day:'numeric', month:'short'}) + ' ' + pad(d.getHours())+':'+pad(d.getMinutes()); }
+}
+function dayLabel(d){ return d.toLocaleDateString(LOCALE(),{day:'numeric', month:'short'}) + ' ' + pad(d.getHours())+':'+pad(d.getMinutes()); }
 function catOf(id){ return CATS.find(c=>c.id===id) || CATS[CATS.length-1]; }
 function lum(hex){
   const m = /^#?([0-9a-f]{6})$/i.exec(hex||'');
@@ -709,7 +1367,7 @@ function syncLine(){
    soit complet et que le solde soit vérifiable à la main.
    ===================================================================== */
 const CREDIT_CAT = 'poche';
-const CREDIT_LABEL = 'Versement mensuel';
+const CREDIT_LABEL = t('credit.label');
 
 function ymOf(d){ return d.getFullYear()*12 + d.getMonth(); }                 // mois = entier comparable
 function ymOfCredit(d){ return d.getFullYear()*12 + d.getMonth(); }
@@ -717,7 +1375,7 @@ function keyOfYm(ym){ return Math.floor(ym/12) + '-' + pad(ym%12 + 1); }
 function ymOfKey(k){ const [y,m] = String(k).split('-').map(Number); return y*12 + (m-1); }
 function startOfYm(ym){ return new Date(Math.floor(ym/12), ym%12, 1, 0, 0, 0); }
 function endOfYm(ym){ return new Date(Math.floor(ym/12), ym%12 + 1, 1, 0, 0, 0); }   // exclusif
-function firstOfMonthLabel(d){ return 'le 1er ' + d.toLocaleDateString('fr-FR',{month:'long', year:'numeric'}); }
+function firstOfMonthLabel(d){ return t('first.of', {m: d.toLocaleDateString(LOCALE(),{month:'long', year:'numeric'})}); }
 function monthRangeLabel(a){
   const rs = a.rules||[];
   if (!rs.length) return '';
@@ -725,9 +1383,9 @@ function monthRangeLabel(a){
   const from = starts.length ? Math.min.apply(null, starts) : null;
   const ends = rs.map(r=>r.finYm).filter(v=>v!=null);
   const future = from!=null && from > ymOf(new Date());
-  let s = (from==null ? 'depuis le début' : (future ? 'à partir de ' : 'depuis ') + monthLabel(keyOfYm(from)));
-  if (!ends.length) s += ', sans date de fin';
-  else s += ' → ' + monthLabel(keyOfYm(Math.max.apply(null, ends)));
+  let s = (from==null ? t('range.since_start') : t(future ? 'range.starting' : 'range.since', {m: monthLabel(keyOfYm(from))}));
+  if (!ends.length) s += t('range.no_end');
+  else s += t('range.to', {m: monthLabel(keyOfYm(Math.max.apply(null, ends)))});
   return s;
 }
 function rulesOf(a, ym){
@@ -1353,6 +2011,50 @@ function exportCsv(accounts){
   toast('CSV exporté (' + (rows.length-1) + ' lignes)');
 }
 
+/* ---------------- Copie du script Apps Script ---------------- */
+const SCRIPT_FILE = 'appscript.gs';
+async function readScript(){
+  /* Le fichier est a cote de index.html (serveur http). En file:// fetch peut echouer : on essaie XHR. */
+  try { const r = await fetch(SCRIPT_FILE, {cache:'no-store'}); if (r.ok) return await r.text(); } catch(e){ console.log('fetch script:', e.message); }
+  try {
+    const x = new XMLHttpRequest(); x.open('GET', SCRIPT_FILE, false); x.send();
+    if (x.responseText && x.responseText.length > 300) return x.responseText;
+  } catch(e){ console.log('xhr script:', e.message); }
+  return null;
+}
+async function copyText(txt){
+  try {
+    if (navigator.clipboard && window.isSecureContext){ await navigator.clipboard.writeText(txt); return true; }
+  } catch(e){ console.log('clipboard API:', e.message); }
+  try {                                    /* secours : champ cache + execCommand */
+    const ta = document.createElement('textarea');
+    ta.value = txt; ta.setAttribute('readonly','');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, txt.length);
+    const ok = document.execCommand('copy'); ta.remove(); return !!ok;
+  } catch(e){ console.log('execCommand:', e.message); }
+  return false;
+}
+async function copyScript(btn){
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = '…';
+  const txt = btn._txt || await readScript();
+  btn.disabled = false;
+  if (txt == null){
+    btn.textContent = label;
+    toast('Impossible de lire ' + SCRIPT_FILE + ' sur ce serveur : ouvre-le depuis le lien ci-dessous.');
+    return;
+  }
+  btn._txt = txt;
+  const n = txt.split('\n').length;
+  const ok = await copyText(txt);
+  btn.textContent = ok ? 'Script copié (' + n + ' lignes)' : label;
+  btn.classList.toggle('done', ok);
+  if (ok) toast('Script <b>appscript.gs</b> copié (' + n + ' lignes) : colle-le dans l\u2019éditeur Apps Script.');
+  else toast('Copie impossible : sélectionne le texte depuis <a href="' + SCRIPT_FILE + '" target="_blank" rel="noopener">' + SCRIPT_FILE + '</a>.');
+  setTimeout(()=>{ btn.textContent = label; btn.classList.remove('done'); }, 5000);
+}
+
 /* ---------------- Accueil (premier lancement) ---------------- */
 function showSetup(){
   const box = q('#setup');
@@ -1367,6 +2069,8 @@ function showSetup(){
      + '<code class="k">montant</code>, <code class="k">date_debut</code>, <code class="k">date_fin</code>, '
      + '<code class="k">commentaire</code>) : une ligne = un versement mensuel. Le script crée les onglets des enfants.<br>'
       + '<b>2.</b> Menu <b>Extensions → Apps Script</b> : colle le code <b>appscript.gs</b>, <b>Fichier → Enregistrer</b>.<br>'
+      + '<button class="btn" id="u-copy">Copier le script appscript.gs</button>'
+      + '<div class="hint">Ou <a href="appscript.gs" target="_blank" rel="noopener">ouvrir appscript.gs</a> dans un onglet et copier le texte à la main.</div>'
       + '<b>3.</b> Bouton <b>Déployer → Nouveau déploiement</b> → engrenage <b>Application Web</b> → Exécuter en tant que <b>Moi</b>, Accès <b>Tout le monde</b> → <b>Déployer</b> → autoriser (avertissement « Non vérifié » : <b>Avancé → Aller au projet → Autoriser</b>).<br>'
       + '<b>4.</b> La fenêtre « Déploiement réussi » affiche <b>URL de l’application Web</b> : c’est celle qu’il faut copier. Perdue ? <b>Déployer → Gérer les déploiements</b> : elle est affichée là. Ce n’est <b>pas</b> l’URL de la barre de l’éditeur (elle finit par <code class="k">/edit</code>).<br>'
       + '<b>5.</b> Colle cette URL ci-dessous (elle finit par <code class="k">/exec</code>).'
@@ -1392,6 +2096,7 @@ function showSetup(){
     if (u !== raw) toast('URL corrig\u00e9e : /dev ou /edit remplac\u00e9 par <b>/exec</b>');
     localStorage.setItem(K.url, u); location.href = location.pathname;
   };
+  const cb = q('#u-copy'); if (cb) cb.onclick = ()=>copyScript(cb);
   q('#u-demo').onclick = ()=>{ localStorage.setItem(K.demo,'1'); location.href = location.pathname; };
   setTimeout(()=>{ const f=q('#u-url'); if(f) f.focus(); }, 200);
 }
