@@ -1186,10 +1186,12 @@ function execUrl(u){
 
 function linkEditor(u){
   const m = String(u||'').match(/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]+)/i);
-  if (!m) return '';
-  return '<div class="hint"><a href="https://script.google.com/macros/s/'+m[1]+'/edit" target="_blank" rel="noopener">'
-       + 'Ouvrir l\u2019éditeur Apps Script de ce script</a> → bouton <b>Déployer → Gérer les déploiements</b> : '
-       + 'l\u2019URL exacte de la Web App y est affichée.</div>';
+  if (m) return '<div class="hint"><a href="https://script.google.com/home/projects/" target="_blank" rel="noopener">'
+       + 'Ouvrir Apps Script</a>, puis bouton <b>Déployer → Gérer les déploiements</b> : l’URL exacte de la Web App y est affichée.</div>';
+  const lib = String(u||'').match(/script\.google\.com\/macros\/library\/d\/([A-Za-z0-9_-]+)/i);
+  if (lib) return '<div class="hint"><a href="https://docs.google.com/spreadsheets/d/'+lib[1]+'/edit" target="_blank" rel="noopener">'
+       + 'Ouvrir la feuille</a> → menu <b>Extensions → Apps Script</b> → bouton <b>Déployer → Gérer les déploiements</b> : l’URL y est affichée.</div>';
+  return '';
 }
 
 function openSettings(section){
@@ -1223,8 +1225,12 @@ function openSettings(section){
 
   openSheet('Réglages', html, ()=>{
     q('#s-save').onclick = ()=>{
-      const u = execUrl(q('#s-url').value);
-      if (u && q('#s-url').value.trim() !== u) { q('#s-url').value = u; toast('URL corrig\u00e9e en .../exec : c\u2019est la bonne forme, elle a \u00e9t\u00e9 corrig\u00e9e.'); }
+      const raw = q('#s-url').value.trim();
+      if (raw && !/script\.google\.com\/macros\/s\//i.test(raw)){
+        toast('URL non reconnue : il faut l\u2019URL d\u2019une application Web Apps Script (<b>/macros/s/…/exec</b>).');
+        return;
+      }
+      const u = execUrl(raw);
       state.url = u; localStorage.setItem(K.url, u);
       closeSheet(); refresh(true);
     };
@@ -1333,6 +1339,7 @@ function showSetup(){
    + '</div>'
    + '<label class="f">URL de la feuille (Apps Script)</label>'
    + '<input id="u-url" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/AKfyc…/exec">'
+   + '<div id="u-help"></div>'
    + '<div class="hint">Tu pourras la modifier plus tard dans ⚙︎ Réglages.</div>'
    + '<button class="btn primary" id="u-go">Commencer</button>'
    + '<button class="btn" id="u-demo">Explorer en mode démo (sans feuille)</button>'
@@ -1341,8 +1348,14 @@ function showSetup(){
   q('#u-go').onclick = ()=>{
     const raw = q('#u-url').value.trim();
     if (!/^https:\/\//i.test(raw)){ toast('Colle l\'URL compl\u00e8te, en https://'); return; }
+    if (!/script\.google\.com\/macros\/s\//i.test(raw)){
+      toast('Cette URL n\u2019est pas un d\u00e9ploiement Apps Script (elle doit contenir <b>/macros/s/…/exec</b>). '
+        + 'Dans Sheets : <b>Extensions \u2192 Apps Script</b>, puis bouton <b>D\u00e9ployer \u2192 G\u00e9rer les d\u00e9ploiements</b>.');
+      q('#u-help').innerHTML = linkEditor(raw);
+      return;
+    }
     const u = execUrl(raw);
-    if (u !== raw) toast('URL corrig\u00e9e : elle a \u00e9t\u00e9 transform\u00e9e en .../exec');
+    if (u !== raw) toast('URL corrig\u00e9e : /dev ou /edit remplac\u00e9 par <b>/exec</b>');
     localStorage.setItem(K.url, u); location.href = location.pathname;
   };
   q('#u-demo').onclick = ()=>{ localStorage.setItem(K.demo,'1'); location.href = location.pathname; };
