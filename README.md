@@ -11,7 +11,10 @@ c'est une **règle de versement mensuel** que l'appli applique toute seule le 1�
 
 ## 1. Ce que fait l'appli
 
-- Un compte par enfant (nom, couleur), avec carte d'accueil : solde, dépensé du mois, sparkline des 12 derniers mois.
+- Un compte par enfant (nom, couleur), avec carte d'accueil : solde, prochain versement,
+  dépensé du mois. L'histogramme « solde de fin de mois sur 8 mois » n'est plus sur la page
+  d'accueil (il prenait 52 px par carte) : il est affiche dans la fiche detaillee de l'enfant,
+  ouverte par le bouton ⋯.
 - **Versements mensuels** : une ou plusieurs lignes par enfant — montant, **date de début**, **date de fin facultative**.
   Le crédit a lieu automatiquement **le 1ᵉʳ de chaque mois**, entre début et fin, sans aucune interaction.
   Règles actives : **1ᵉʳ du mois seulement** (jamais de date future) et **1ᵉʳ du mois pas déjà payé** (uid `vers:AAAA-MM:enfant`) → jamais de doublon.
