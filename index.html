@@ -1185,12 +1185,17 @@ function execUrl(u){
 }
 
 function linkEditor(u){
-  const m = String(u||'').match(/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]+)/i);
-  if (m) return '<div class="hint"><a href="https://script.google.com/home/projects/" target="_blank" rel="noopener">'
-       + 'Ouvrir Apps Script</a>, puis bouton <b>Déployer → Gérer les déploiements</b> : l’URL exacte de la Web App y est affichée.</div>';
-  const lib = String(u||'').match(/script\.google\.com\/macros\/library\/d\/([A-Za-z0-9_-]+)/i);
-  if (lib) return '<div class="hint"><a href="https://docs.google.com/spreadsheets/d/'+lib[1]+'/edit" target="_blank" rel="noopener">'
-       + 'Ouvrir la feuille</a> → menu <b>Extensions → Apps Script</b> → bouton <b>Déployer → Gérer les déploiements</b> : l’URL y est affichée.</div>';
+  u = String(u || '');
+  const dep = u.match(/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]+)/i);
+  if (dep) return '<div class="hint"><a href="https://script.google.com/macros/s/' + dep[1]
+    + '/edit" target="_blank" rel="noopener">Ouvrir ce script dans Apps Script</a> \u2192 bouton '
+    + '<b>D\u00e9ployer \u2192 G\u00e9rer les d\u00e9ploiements</b> : la bonne URL (finissant par '
+    + '<code class="k">/exec</code>) y est affich\u00e9e.</div>';
+  const lib = u.match(/script\.google\.com\/macros\/library\/d\/([A-Za-z0-9_-]+)/i);
+  if (lib) return '<div class="hint"><a href="https://script.google.com/d/' + lib[1]
+    + '/edit" target="_blank" rel="noopener">Ouvrir le script Apps Script de ta feuille</a> \u2192 bouton '
+    + '<b>D\u00e9ployer \u2192 G\u00e9rer les d\u00e9ploiements</b> : la bonne URL (finissant par '
+    + '<code class="k">/exec</code>) y est affich\u00e9e.</div>';
   return '';
 }
 
