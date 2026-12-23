@@ -176,5 +176,6 @@ Bouton **réinitialiser la démo** pour revenir à ces données.
   le contenu (`black-translucent`). Le haut de page, le bandeau colle et les panneaux
   utilisent `env(safe-area-inset-top)` / `env(safe-area-inset-bottom)` : logo, ⟳ et ⚙︎
   restent sous la barre d'etat, les boutons sous la barre du bas. Les zones tactiles
-  font 44 x 44 px.
-
+  font 44 x 44 px. Si l'iPhone renvoie 0 comme hauteur a reserver (arrive sur certains
+  modeles en mode plein écran), l'appli la calcule elle-meme : 52 px en haut et 34 px en
+  bas sur les ecrans a encoche / Dynamic Island, 20 px sinon (`iosSafeArea()`).
