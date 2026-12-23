@@ -77,9 +77,10 @@ a{color:var(--accent)}
 .progress{margin:8px 14px 12px;height:8px;border-radius:8px;background:var(--soft);overflow:hidden}
 .progress i{display:block;height:100%;background:var(--c);border-radius:8px;transition:width .4s}
 .progress-label{margin:-4px 14px 12px;font-size:12px;color:var(--muted)}
-canvas.spark{display:block;width:100%;height:52px;padding:0 8px}
-.chips{display:flex;flex-wrap:wrap;gap:7px;padding:2px 14px 12px}
-.chip{padding:7px 11px;border-radius:11px;background:var(--soft);border:1px solid var(--line);font-size:13.5px;font-weight:600}
+canvas.spark{display:block;width:100%;height:52px;padding:6px 8px 2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px 0}
+.chip{min-height:38px;padding:8px 12px;border-radius:11px;background:var(--soft);border:1px solid var(--line);
+      font-size:13.5px;font-weight:600;display:grid;place-items:center}
 .chip:active{transform:scale(.95)}
 .card-actions{display:flex;gap:8px;padding:0 14px 14px}
 .btn{flex:1;padding:13px 10px;border-radius:14px;font-weight:700;font-size:15px;border:1px solid var(--line);background:var(--soft)}
@@ -110,7 +111,8 @@ canvas.spark{display:block;width:100%;height:52px;padding:0 8px}
 label.f{display:block;font-size:12.5px;color:var(--muted);margin:13px 0 5px}
 input,select{width:100%;padding:12px 13px;border-radius:13px;border:1px solid var(--line);background:var(--soft);
              color:var(--text);font:inherit}
-input.big{font-size:24px;font-weight:800;text-align:center;letter-spacing:-.5px}
+input.big{font-size:22px;font-weight:800;text-align:center;letter-spacing:-.5px;line-height:1.3}
+input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(14,165,233,.18)}
 input[type=color]{padding:4px;height:46px}
 .seg{display:flex;gap:8px;margin-top:4px}
 .seg button{flex:1;padding:13px;border-radius:13px;border:1px solid var(--line);background:var(--soft);font-weight:700}
@@ -203,7 +205,7 @@ code.k{background:var(--soft);border:1px solid var(--line);border-radius:7px;pad
    Voir README.md pour la mise en place.
    ===================================================================== */
 
-const VERSION = '1.4';
+const VERSION = '1.5';
 const K = { url:'pm.url', demo:'pm.demo', queue:'pm.queue', cache:'pm.cache' };
 const params = new URLSearchParams(location.search);
 
@@ -859,7 +861,6 @@ function render(){
     return;
   }
   host.innerHTML = state.accounts.map(cardHtml).join('');
-  qa('canvas.spark').forEach(drawSpark);
 }
 
 function cardHtml(a){
@@ -891,7 +892,6 @@ function cardHtml(a){
    + (budget? '<div class="progress"><i style="width:'+(ratio*100).toFixed(1)+'%"></i></div>'
      + '<div class="progress-label">' + monthLabel(key) + ' : ' + money(ms.spend) + ' dépensés sur ' + money(budget)
      + (ms.spend>budget ? ' · <b style="color:var(--bad)">dépassement</b>' : '') + '</div>' : '')
-   + '<canvas class="spark" data-child="'+esc(a.id)+'"></canvas>'
    + '<div class="card-actions"><button class="btn out" data-act="minus">− Retirer</button>'
    + '<button class="btn in" data-act="plus">+ Ajouter</button></div>'
    + '<div class="lasttx">'+(last
@@ -980,7 +980,7 @@ function openTxForm(childId, opts){
     + '<button type="button" id="f-in" class="'+(dir>0?'on':'')+'">Ajouter</button></div>' : '')
    + '<label class="f">Montant (€)</label>'
    + '<input class="big num" id="f-amount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" value="'+(montant!=null?Math.abs(montant):'')+'">'
-   + '<div class="chips" style="padding-left:0">'
+   + '<div class="chips" style="padding:10px 0 12px">'
      + [0.5,1,2,5,10,20,50].map(v=>'<button type="button" class="chip" data-amt="'+v+'">'+v.toLocaleString('fr-FR')+' €</button>').join('')
    + '</div>'
    + '<label class="f">Catégorie</label><select id="f-cat">'
@@ -1048,6 +1048,8 @@ function openChild(childId){
      + '<div class="stat"><small>Dépensé ce mois</small><b class="num" style="color:var(--bad)">'+money(ms.spend)+'</b></div>'
      + (budget? '<div class="stat"><small>Reste du budget</small><b class="num">'+money(budget-ms.spend)+'</b></div>':'')
    + '</div>'
+   + '<div class="mut" style="margin:14px 0 2px">Solde de fin de mois, 8 derniers mois</div>'
+   + '<canvas class="spark" data-child="'+esc(a.id)+'"></canvas>'
 
    + '<h4 style="margin:18px 0 2px;font-size:14.5px">Versements mensuels</h4>'
    + (rules.length ? rules.map(r=>{
@@ -1101,6 +1103,7 @@ function openChild(childId){
    + '</div></div>';
 
   openSheet(esc(a.nom) + ' — compte', html, ()=>{
+    qa('canvas.spark').forEach(drawSpark);
     q('#h-month').onchange = e => { histFilter[childId] = e.target.value; openChild(childId); };
     q('#h-minus').onclick = ()=>openTxForm(childId,{dir:-1});
     q('#h-plus').onclick  = ()=>openTxForm(childId,{dir:1});
@@ -1149,7 +1152,7 @@ function openVersementForm(childId, rule, done){
    + '<label class="f">Enfant</label><select id="v-child">'+others+'</select>'
    + '<label class="f">Montant mensuel (€)</label>'
    + '<input class="big num" id="v-amt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="20" value="'+(rule? (rule.montant/100).toFixed(2).replace(/\.00$/,'') : '')+'">'
-   + '<div class="chips" style="padding-left:0">'
+   + '<div class="chips" style="padding:10px 0 12px">'
      + [5,10,15,20,25,30,40,50].map(v=>'<button type="button" class="chip" data-vamt="'+v+'">'+v+' €</button>').join('')
    + '</div>'
    + '<label class="f">Date de début (le premier versement a lieu ce 1er du mois)</label>'
