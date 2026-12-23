@@ -502,14 +502,16 @@ async function parseReply(res){
   const text = await res.text();
   try { return JSON.parse(text); }
   catch(e){
-    const where = String(res.url||'');
+    const where = String(res.url || '');
+    const used = ((state.url || '').match(/\/macros\/s\/([A-Za-z0-9_-]+)/) || [])[1] || '';
     if (/accounts\.google\.com/i.test(where))
-      throw new Error("Google r\u00e9clame ta connexion : cette URL est reservee a ton compte. "
-        + "Dans Apps Script : <b>Deployer \u2192 Gerer les deploiements</b> \u2192 <b>Qui peut accéder = Tout le monde</b>, "
-        + "puis utilise l'URL qui finit par <b>/exec</b> (et non <b>/dev</b>, qui est un test). "
-        + "(statut HTTP " + res.status + ")");
-    throw new Error("Réponse illisible de Google (pas du JSON). URL attendue : celle de la Web App finissant par /exec "
-      + " \u2014 pas l'URL de l'editeur (/edit) ni le test (/dev). (statut HTTP " + res.status + ")");
+      throw new Error('Google r\u00e9clame une connexion : cette URL n\u2019est pas publique. '
+        + (used ? 'L\u2019URL enregistr\u00e9e commence par <code class="k">' + esc(used.slice(0, 12)) + '\u2026</code> : ' : '')
+        + 'chaque d\u00e9ploiement a son propre identifiant. Recopie l\u2019URL compl\u00e8te avec le bouton '
+        + '<b>Copier</b> de <b>D\u00e9ployer \u2192 G\u00e9rer les d\u00e9ploiements</b> (et non celle de la barre '
+        + 'du navigateur, qui finit par <b>/edit</b>, ni le test <b>/dev</b>).');
+    throw new Error('R\u00e9ponse illisible de Google (pas de JSON). URL attendue : celle de la Web App '
+      + 'finissant par <b>/exec</b>. (statut HTTP ' + res.status + ')');
   }
 }
 
@@ -1202,9 +1204,10 @@ function linkEditor(u){
 function openSettings(section){
   const html = '<div>'
    + '<label class="f">URL de la Web App Google Sheets (se terminant par <code class="k">/exec</code>)</label>'
-   + '<input id="s-url" inputmode="url" placeholder="https://script.google.com/macros/s/XXXX/exec" value="'+esc(state.url)+'">'
-   + '<div class="hint">Trouver cette URL : Apps Script → <b>Déployer → Gérer les déploiements</b> — « URL de l’application Web », et <b>Qui peut accéder : Tout le monde</b>. Une URL en <code class="k">/dev</code> (test) ou en <code class="k">/macros/library/d/…</code> ne fonctionne pas.</div>'
+   + '<input id="s-url" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/XXXX/exec" value="'+esc(state.url)+'">'
+   + '<div class="hint">La seule URL qui fonctionne est celle affich\u00e9e dans <b>D\u00e9ployer \u2192 G\u00e9rer les d\u00e9ploiements</b> \u2192 bouton <b>Copier</b> : <code class="k">https://script.google.com/macros/s/…/exec</code>, avec <b>Qui a acc\u00e8s : Tout le monde</b>. Ne fonctionne pas : l\u2019URL de la barre de l\u2019\u00e9diteur (<code class="k">/edit</code>), le test (<code class="k">/dev</code>), ni la liaison feuille \u2194 script (<code class="k">/macros/library/d/…</code>).</div>'
    + linkEditor(state.url)
+   + '<div class="hint">Test rapide : <button class="btn tiny" id="s-open">Ouvrir le test dans un onglet</button>. Tu dois y voir du JSON <code class="k">{&#34;ok&#34;:true}</code>. Si Google affiche une page de connexion, l’URL enregistrée n’est pas celle du déploiement public (chaque déploiement a son propre identifiant).</div>'
    + '<div class="row2" style="margin-top:10px"><div><button class="btn primary" id="s-save">Enregistrer</button></div>'
    + '<div><button class="btn" id="s-test">Tester la connexion</button></div></div>'
    + (state.meta ? '<div class="hint">Feuille connectée : <b>'+esc(state.meta.nom||'?')+'</b> · <a href="https://docs.google.com/spreadsheets/d/'+esc(state.meta.id||'')+'" target="_blank" rel="noopener">ouvrir dans Google Sheets</a></div>':'')
@@ -1239,6 +1242,7 @@ function openSettings(section){
       state.url = u; localStorage.setItem(K.url, u);
       closeSheet(); refresh(true);
     };
+    q('#s-open').onclick = ()=>{ const u = execUrl(q('#s-url').value); if (u) window.open(u + (u.indexOf('?') >= 0 ? '&' : '?') + 'action=ping', '_blank'); };
     q('#s-test').onclick = async ()=>{
       const u = execUrl(q('#s-url').value);
       if (!u){ toast('URL vide — le mode démo est utilisé'); return; }

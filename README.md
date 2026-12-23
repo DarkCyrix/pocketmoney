@@ -76,6 +76,23 @@ Si Google affiche une page de connexion, le déploiement est en accès *Moi* (ou
 Dans l'appli, une URL collée en `/dev` ou `/edit` est **réécrite automatiquement en `/exec`**, et le bouton
 **Tester la connexion** (⚙︎ Réglages) indique précisément ce qui bloque.
 
+### Le piège : deux identifiants différents (`AKfyc…`)
+
+Un script Apps Script a **deux identifiants** qui se ressemblent beaucoup :
+
+- l'**identifiant du script** : celui de la barre de l'éditeur (`…/macros/s/**AAAA**/edit`) et du test (`…/macros/s/**AAAA**/dev`) ;
+- l'**identifiant du déploiement** : celui affiché dans **Déployer → Gérer les déploiements → URL de l'application Web** (`…/macros/s/**BBBB**/exec`). Il change à chaque nouveau déploiement.
+
+Si l'appli a l'identifiant **AAAA** alors que le déploiement public est **BBBB**, Google renvoie une page de connexion même si « Qui a accès : Tout le monde » est bien réglé. **Recopie l'URL avec le bouton Copier de « Gérer les déploiements »** (jamais celle de la barre de l'éditeur), colle-la dans ⚙︎ Réglages → **Enregistrer**, puis vérifie :
+
+```
+https://script.google.com/macros/s/BBBB…/exec?action=ping   →   {"ok":true,"spreadsheet":{…}}
+```
+
+à ouvrir de préférence en **navigation privée** : si une page de connexion apparaît, c'est que ce déploiement-là n'est pas public (ou que ce n'est pas le bon identifiant).
+
+Et l'URL `…/macros/library/d/<id>/1` ? C'est la **liaison feuille ↔ script** (le script publié comme bibliothèque de la feuille). Elle prouve que ton `appscript.gs` est bien rattaché à la feuille, mais elle n'exécute rien : en GET elle affiche une page de connexion, en POST elle répond `401`. Elle ne peut pas être utilisée dans l'appli.
+
 ### Initialiser la feuille tout seul
 
 Le bouton **Initialiser la feuille (comptes, versements, onglets)** — ou l'URL
