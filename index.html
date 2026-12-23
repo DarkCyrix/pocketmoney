@@ -958,7 +958,7 @@ function openTxForm(childId, opts){
    + '<input id="f-com" maxlength="120" placeholder="ex : bonbons chez le boulanger" value="'+esc(editing?editing.commentaire:'')+'">'
    + '<div class="row2"><div><label class="f">Date</label><input id="f-date" type="date" value="'+dstr+'"></div>'
    + '<div><label class="f">Heure</label><input id="f-time" type="time" value="'+tstr+'"></div></div>'
-   + '<button class="btn '+ (editing?'primary':(dir>0?'in':'out')) +'" id="f-save" style="margin-top:16px">' + (editing?'Enregistrer les modifications':(dir>0?'+ Ajouter':'− Retirer'))+'</button>'
+   + '<button class="btn primary" id="f-save" style="margin-top:16px">' + (editing?'Enregistrer les modifications':(dir>0?'+ Ajouter':'− Retirer'))+'</button>'
    + (editing?'<div class="mut" style="margin-top:8px">Modification de la transaction du ' + dayLabel(editing.date) + '</div>':'')
    + '</div>';
 
