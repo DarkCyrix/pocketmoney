@@ -9,6 +9,7 @@
   "background_color": "#0e1120",
   "theme_color": "#0e1120",
   "lang": "fr",
+  "localized_names": { "fr": "PocketMoney", "en": "PocketMoney", "es": "PocketMoney" },
   "icons": [
     { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icon.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" }

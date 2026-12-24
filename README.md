@@ -1,11 +1,15 @@
 # PocketMoney
 
+*Lire aussi en : [Français](README.md) · [English](README.en.md)*
+
 Argent de poche d'enfants suivi sur l'iPhone, avec **Google Sheets comme base de données**.
 L'appli est une page web (une seule page, sans serveur) installable sur l'écran d'accueil ;
 toutes les écritures passent par un petit pont **Apps Script** collé dans la feuille.
 
 Enfant → un compte, un onglet, une couleur. L'argent de poche n'est **jamais saisi à la main** :
 c'est une **règle de versement mensuel** que l'appli applique toute seule le 1ᵉʳ de chaque mois.
+
+Interface en **français, anglais et espagnol** : elle suit la langue du navigateur et se change dans ⚙︎ Réglages → **Langue**.
 
 ---
 
@@ -152,7 +156,18 @@ Sans URL de feuille, ou avec `?demo=1`, l'appli tourne avec une feuille simulée
 pré-remplie avec **Sarah 20 €/mois dès 2027-01-01 (turquoise)** et **Clément 15 €/mois dès 2027-01-01 (rouge)**.
 Bouton **réinitialiser la démo** pour revenir à ces données.
 
-## 6. Fichiers du projet
+## 6. Langue
+
+L'appli est traduite en **français, anglais et espagnol** (227 clés, toutes regroupées dans le dictionnaire `I18N` en haut de `index.html`).
+
+- Ordre de priorité : `?lang=fr|en|es` dans l'URL (force la langue pour cette visite), puis la langue choisie dans **⚙︎ Réglages → Langue** (gardée dans `localStorage`, clé `pm.lang`), puis la langue du navigateur (`navigator.languages`) ; `fr` par défaut.
+- `?lang=auto` oublie le choix enregistré et revient à la langue du navigateur.
+- Nombres, dates et noms de mois suivent la locale de la langue (`fr-FR`, `en-US`, `es-ES`) ; en anglais les montants s'écrivent `€20.00`, en français et en espagnol `20,00 €`.
+- Sur la page de mise en route, un sélecteur de langue est proposé avant même de connecter la feuille.
+- Ajouter une langue : copier le bloc `es` de `I18N`, le traduire, puis déclarer le code dans `LANGS` et `LOCALE()`.
+
+
+## 7. Fichiers du projet
 
 | Fichier | Rôle |
 |---|---|
@@ -160,10 +175,11 @@ Bouton **réinitialiser la démo** pour revenir à ces données.
 | `appscript.gs` | Le code à coller dans Apps Script (pont + initialisation) |
 | `manifest.json` | Web App installable (PWA) |
 | `icon.png`, `apple-touch-icon.png` | Icônes (512 et 180) |
-| `README.md` | Ce fichier |
+| `README.md` | Ce fichier (en français) |
+| `README.en.md` | Version anglaise (English version) |
 | `build/` | Outils de test locaux (non publiés sur le site) |
 
-## 7. Notes techniques
+## 8. Notes techniques
 
 - **Unites** : l'appli calcule tout en **centimes** (entiers), la feuille est en **euros**
   a virgule. `appscript.gs` convertit a la lecture (`montant_mensuel` et l'onglet

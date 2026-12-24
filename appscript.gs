@@ -56,7 +56,7 @@ function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.action) return out_(handle_(p, 'GET'));
   var info = read_();
-  info.message = 'PocketMoney fonctionne : envoyez vos demandes en POST (JSON). Pour créer la structure de la feuille, ouvrez cette URL suivie de ?action=init';
+  info.message = 'PocketMoney is up / fonctionne \u00b7 send your requests as POST (JSON) \u00b7 to create the sheet structure open this URL followed by ?action=init';
   info.m = 'GET';
   return out_(info);
 }
